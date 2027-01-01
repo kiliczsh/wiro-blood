@@ -1,0 +1,6 @@
+namespace wiro_cli
+
+test "watch leaves out steps that say nothing or look like failures" {
+    assert is_milestone("task_start")
+    for quiet in ["connected", "task_error", "task_error_full", "task_output_full"] { assert !is_milestone(quiet) }
+}

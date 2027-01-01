@@ -71,8 +71,9 @@ The source is [Wiro's documentation](https://wiro.ai/docs/introduction), also on
 
 On 1 January 2027, with a signature project:
 
-- **Worked:** `login`, `status`, `models`, `model`, `run` of a text model, `task`, `tasks`, `watch` of a finished task, and single read calls for workflows, agents, Studio, the wallet, spend limits and gateway files.
-- **Connected only:** the WebSocket server accepted a connection.
-- **Not tried:** `run --stream`, `run -f`, `chat`, `upload`, `watch` of a running task, `speak`, `transcribe`, `talk`, `cancel`, `kill`, and every `wiro api` call that changes something.
+- **Worked:** `login`, `status`, `models`, `model`, `task`, `tasks`, `upload`, and with a text model `run`, `run --stream`, `run -f`, `chat` and `watch` of a running task. Single read calls worked for workflows, agents, Studio, the wallet, spend limits and gateway files.
+- **Not tried:** `speak`, `transcribe`, `talk`, `cancel`, `kill`, the other gateway calls, and every `wiro api` call that changes something.
+
+The streamed answer arrived in one piece, because the model finished within a moment. The HTTP client does pass on each piece as it comes: that was measured against a slow local server.
 
 A run paid with coupon credit did not appear in the key's spend limit. Whether that is a delay, rounding or a rule is not documented, so do not rely on a limit alone.

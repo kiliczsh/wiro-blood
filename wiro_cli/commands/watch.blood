@@ -9,6 +9,15 @@ struct WatchArgs {
     timeout: u64 = 600
 }
 
+/// Whether a step tells the user something. `task_error` is only a log line of the model, and
+/// would look like a failure.
+fn is_milestone(step: str) -> bool {
+    for s in ["task_queue", "task_accept", "task_preprocess_start", "task_assign", "task_start", "task_postprocess_start"] {
+        if s == step { return true }
+    }
+    false
+}
+
 fn watch(a: WatchArgs) -> u8
     needs {
         std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, std.sys.Env,
@@ -31,7 +40,10 @@ fn watch(a: WatchArgs) -> u8
             .Output { snapshot } => print_growth(mut printed, snapshot.answer)?,
             .Progress { text } => std.sys.Stdio.eprintln(text),
             .Said { text, .. } => say(text)?,
-            .Step { name } => std.sys.Stdio.eprintln(name),
+            .Step { name } => {
+                // Once the answer is being printed, a step would land in the middle of it.
+                if printed.is_empty() && is_milestone(name) { std.sys.Stdio.eprintln(name) }
+            },
             .Failed { message } | .Stopped { message } => std.sys.Stdio.eprintln("wiro: $message"),
             .Cancelled => {
                 std.sys.Stdio.eprintln("wiro: the task was cancelled")
