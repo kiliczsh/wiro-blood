@@ -1,0 +1,16 @@
+[
+  {
+    "path": "/Project/List",
+    "effect": "read",
+    "summary": "Lists the projects of the workspace.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Project/UsageSummary",
+    "effect": "read",
+    "summary": "Shows usage per project.",
+    "files": [],
+    "fields": []
+  }
+]

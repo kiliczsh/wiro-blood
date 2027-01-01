@@ -1,0 +1,62 @@
+namespace wiro_cli
+
+test "login saves keys that later commands sign with, and logout deletes them" {
+    provide {
+        http.Client.Stub(api([("/v1/Task/List", NO_TASKS)])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live
+    } {
+        std.sys.Env.Test.set("XDG_CONFIG_HOME", "/cfg")
+        assert login(" key1\n", "secret1")? == EXIT_OK
+        assert !std.sys.Stdio.Capture.stderr_text()?.contains("secret1")
+        assert execute(parse(["tasks"])?) == EXIT_OK
+        let last = http.ClientStubCtrl.requests()[1].clone()
+        assert (last.headers.get("x-api-key") ?? "") == "key1"
+        assert last.headers.contains("x-signature")
+
+        // An environment key wins and is not signed with the saved secret.
+        std.sys.Env.Test.set("WIRO_API_KEY", "key2")
+        assert execute(parse(["tasks"])?) == EXIT_OK
+        let env = http.ClientStubCtrl.requests()[2].clone()
+        assert (env.headers.get("x-api-key") ?? "") == "key2"
+        assert !env.headers.contains("x-signature")
+        std.sys.Env.Test.unset("WIRO_API_KEY")
+
+        assert execute(parse(["logout"])?) == EXIT_OK
+        assert !std.sys.Fs.exists("/cfg/wiro/credentials.json")?
+        assert execute(parse(["logout"])?) == EXIT_OK
+        assert execute(parse(["tasks"])?) == EXIT_USAGE
+    }
+}
+
+test "login does not save a key Wiro refuses or an empty one" {
+    provide {
+        http.Client.Stub(api([("/v1/Task/List", r#"{"result":false,"errors":[{"code":0,"message":"no"}]}"#)])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture
+    } {
+        std.sys.Env.Test.set("XDG_CONFIG_HOME", "/cfg")
+        for k in ["bad", "  "] {
+            let r: Result<u8, wiro.Error> = try login(k, "")
+            assert r is .Err(_)
+        }
+        assert http.ClientStubCtrl.request_count() == 1
+        assert !std.sys.Fs.exists("/cfg/wiro/credentials.json")?
+    }
+}
+
+test "status shows the key's end, its access and the balance" {
+    provide {
+        http.Client.Stub(api([
+            ("/v1/Wallet/List", r#"{"result":true,"wallet":[{"symbol":"USD","amount":"12.5","giftedamount":"0","storeamount":"0"}]}"#),
+            ("/v1/SpendLimit/List", r#"{"result":true,"caller":{"projectid":"9","keyaccess":"run"},"limits":[{"scope":"project","target":"9","period":"month","amountusd":1,"spentusd":0.00002},{"scope":"account","target":"","period":"day","amountusd":5,"spentusd":0}]}"#),
+        ])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live
+    } {
+        std.sys.Env.Test.set("XDG_CONFIG_HOME", "/cfg")
+        assert execute(parse(["status"])?) == EXIT_USAGE
+        std.sys.Env.Test.set("WIRO_API_KEY", "abcdefghijklmnop")
+        std.sys.Env.Test.set("WIRO_API_SECRET", "topsecret")
+        assert execute(parse(["whoami"])?) == EXIT_OK
+        assert std.sys.Stdio.Capture.stdout_text()? == "key      ****mnop (from WIRO_API_KEY)\nauth     signature\naccess   Run Access\nbalance  $$12.50\nlimit    $$1.00 per month, $$0.000020 spent (this key)\nlimit    $$5.00 per day, $$0.00 spent (whole account)\n"
+    }
+    assert masked("short") == "****"
+}

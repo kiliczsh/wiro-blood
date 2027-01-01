@@ -1,0 +1,146 @@
+namespace wiro_gen
+
+/// What a call can do. Everything past `Write` asks the user for `--yes`.
+@derive(Copy, std.Eq)
+enum Effect { Read, Write, Spend, Delete, Control }
+
+@derive(Copy, std.Eq)
+enum Kind { Text, Texts, Bool, Int, Float, Json }
+
+/// One field as the files in `spec/` hold it.
+@derive(std.Json)
+struct RawField { name: str, kind: str, required: bool, doc: str }
+
+/// One endpoint as the files in `spec/` hold it.
+@derive(std.Json)
+struct RawEndpoint { path: str, effect: str, summary: str, files: Vec<str>, fields: Vec<RawField> }
+
+struct Field { name: str, kind: Kind, required: bool, doc: str }
+
+struct Endpoint {
+    path: str,
+    effect: Effect,
+    summary: str,
+    /// The form field that takes files, or empty.
+    file_field: str,
+    fields: Vec<Field>,
+}
+
+struct BadSpec { message: str }
+
+fn read_kind(s: str) -> Kind fails { BadSpec } {
+    match s {
+        "text" => .Text,
+        "texts" => .Texts,
+        "bool" => .Bool,
+        "int" => .Int,
+        "float" => .Float,
+        "json" => .Json,
+        _ => fail BadSpec { message: "unknown field kind '$s'" },
+    }
+}
+
+fn read_effect(s: str) -> Effect fails { BadSpec } {
+    match s {
+        "read" => .Read,
+        "write" => .Write,
+        "spend" => .Spend,
+        "delete" => .Delete,
+        "control" => .Control,
+        _ => fail BadSpec { message: "unknown effect '$s'" },
+    }
+}
+
+/// Reads one file of `spec/`, which holds a JSON list of endpoints.
+fn read_spec(text: str) -> Vec<Endpoint> fails { BadSpec } {
+    let raw = std.json.decode<Vec<RawEndpoint>>(text) catch {
+        e => fail BadSpec { message: "not a list of endpoints: $e" }
+    }
+    let out: Vec<Endpoint> = []
+    for r in raw {
+        let fields: Vec<Field> = []
+        for f in r.fields {
+            fields.push(Field { name: f.name.clone(), kind: read_kind(f.kind)?, required: f.required, doc: f.doc.clone() })
+        }
+        if r.path.split("/").len() < 3 || !r.path.starts_with("/") {
+            fail BadSpec { message: "'${r.path}' is not a path such as /Task/List" }
+        }
+        out.push(Endpoint {
+            path: r.path.clone(),
+            effect: read_effect(r.effect)?,
+            summary: r.summary.clone(),
+            file_field: if r.files.len() > 0 { r.files[0].clone() } else { "" },
+            fields,
+        })
+    }
+    out
+}
+
+fn Effect.warning(e: Effect) -> str {
+    match e {
+        .Read | .Write => "",
+        .Spend => "This can spend money.",
+        .Delete => "This deletes data.",
+        .Control => "This changes limits, rules or permissions.",
+    }
+}
+
+/// `/UserAgent/Message/Send` is `UserAgentMessageSend` in the SDK.
+fn Endpoint.type_name(e: Endpoint) -> str { e.path.replace("/", "") }
+
+/// `/UserAgent/Message/Send` belongs to `UserAgent/Message`.
+fn Endpoint.group(e: Endpoint) -> str {
+    let parts = e.path.split("/")
+    let out: Vec<str> = []
+    for i in 1..parts.len() - 1 { out.push(parts[i].clone()) }
+    std.text.join(out, "/")
+}
+
+fn Endpoint.has_files(e: Endpoint) -> bool { !e.file_field.is_empty() }
+
+/// Whether the request holds nothing that owns memory, which the linter wants marked.
+fn Endpoint.is_copy(e: Endpoint) -> bool {
+    if e.has_files() { return false }
+    for f in e.fields {
+        if !(f.kind is .Bool | .Int | .Float) { return false }
+    }
+    true
+}
+
+/// Whether the command reads local files: uploads, and JSON given as `@FILE`.
+fn Endpoint.reads_files(e: Endpoint) -> bool {
+    if e.has_files() { return true }
+    for f in e.fields {
+        if f.kind == Kind.Json { return true }
+    }
+    false
+}
+
+fn Endpoint.has_args(e: Endpoint) -> bool {
+    e.fields.len() > 0 || e.has_files() || !e.effect.warning().is_empty()
+}
+
+/// `UserAgent` with `_` between its words is `user_agent`.
+fn words(name: str, between: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let after_lower = false
+    for b in std.bytes.of_str(name) {
+        let upper = b >= 'A' && b <= 'Z'
+        if upper && after_lower { out.push_str(between) }
+        out.push_byte(if upper { b + 32 } else { b })
+        after_lower = b >= 'a' && b <= 'z'
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+/// The name as an identifier, escaped when Blood has a keyword like it.
+fn ident(name: str) -> str {
+    for k in ["region", "type", "test", "recur", "view", "service", "layer", "from"] {
+        if k == name { return "r#$name" }
+    }
+    name.clone()
+}
+
+fn doc(text: str, indent: str) -> str { if text.is_empty() { "" } else { "${indent}/// $text\n" } }
+
+fn without_dot(s: str) -> str { if s.ends_with(".") { s[..s.len() - 1].clone() } else { s.clone() } }

@@ -1,0 +1,39 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct ChatArgs {
+    /// The model, as owner/model; see wiro gateway models
+    @cli.Command(positional: true)
+    model: str
+    /// What to say
+    @cli.Command(positional: true)
+    message: str
+    /// Instructions for the model
+    system: Option<str>
+    /// The longest answer, in tokens
+    max_tokens: Option<i64>
+}
+
+/// Talks to a model of the LLM gateway and prints the answer as it is written.
+fn chat(a: ChatArgs) -> u8
+    needs { http.Client, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { wiro.Error } {
+    let _ = wiro.ModelId.parse(a.model)?
+    let messages = std.buf.new<std.json.Value>()
+    for (role, content) in [("system", a.system.clone() ?? ""), ("user", a.message.clone())] {
+        if content.is_empty() { continue }
+        let m = std.json.object()
+        wiro.put_text(mut m, "role", role)
+        wiro.put_text(mut m, "content", content)
+        messages.push(std.json.ObjectBuilder.finish(move m))
+    }
+    let body = std.json.object()
+    wiro.put_text(mut body, "model", a.model)
+    body.push("messages", std.json.Value.List { items: messages })
+    if a.max_tokens is .Some(n) { wiro.put_int(mut body, "max_tokens", n) }
+    let reply = connect(true)?.chat_stream(std.json.ObjectBuilder.finish(move body)) { piece => write(piece)? }?
+    write("\n")?
+    if reply.cost is .Some(cost) { std.sys.Stdio.eprintln("charged $$${cost}") }
+    if reply.finish == "stop" || reply.finish.is_empty() { return EXIT_OK }
+    std.sys.Stdio.eprintln("wiro: the answer ended early (${reply.finish})")
+    EXIT_FAILED
+}

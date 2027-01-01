@@ -1,0 +1,72 @@
+[
+  {
+    "path": "/Agent/Detail",
+    "effect": "read",
+    "summary": "Retrieves details for a single agent by guid or slug.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": false,
+        "doc": "Agent guid."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": false,
+        "doc": "Agent slug (e.g."
+      },
+      {
+        "name": "type",
+        "kind": "text",
+        "required": false,
+        "doc": "Pass \"full\" to also include customskills (the template's strategies a deployer can edit) and scheduledskills (every scheduled task) in the response."
+      }
+    ]
+  },
+  {
+    "path": "/Agent/List",
+    "effect": "read",
+    "summary": "Lists available agents in the catalog.",
+    "files": [],
+    "fields": [
+      {
+        "name": "search",
+        "kind": "text",
+        "required": false,
+        "doc": "Full-text search across agent titles and descriptions."
+      },
+      {
+        "name": "category",
+        "kind": "text",
+        "required": false,
+        "doc": "Filter by category (e.g."
+      },
+      {
+        "name": "sort",
+        "kind": "text",
+        "required": false,
+        "doc": "Sort column."
+      },
+      {
+        "name": "order",
+        "kind": "text",
+        "required": false,
+        "doc": "Sort direction."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Results per page (max 1000)."
+      },
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": "Offset for pagination."
+      }
+    ]
+  }
+]

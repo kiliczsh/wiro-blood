@@ -1,0 +1,49 @@
+[
+  {
+    "path": "/PiiProtection/List",
+    "effect": "read",
+    "summary": "Returns the PII Protection rules of the call's workspace, and how the call itself counts.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/PiiProtection/Remove",
+    "effect": "control",
+    "summary": "Removes a rule from the call's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "The rule's guid from /PiiProtection/List."
+      }
+    ]
+  },
+  {
+    "path": "/PiiProtection/Set",
+    "effect": "control",
+    "summary": "Adds a rule to the call's workspace, or replaces the rule with the same scope and target.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"project\" or \"surface\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id or the surface (web, api, mcp, llm-gateway, extension or apps)."
+      },
+      {
+        "name": "level",
+        "kind": "text",
+        "required": false,
+        "doc": "\"ai\", \"client\" or \"live\"."
+      }
+    ]
+  }
+]

@@ -1,0 +1,48 @@
+namespace wiro_cli
+
+test "api commands send typed bodies" {
+    provide { std.sys.Tty.Live } {
+        let (code, out, reqs) = says(
+            ["api", "workflow", "run", "--slug", "w", "--input", "@in.json", "--yes"],
+            [("/v1/Workflow/Run", r#"{"result":true,"workflowtoken":"t"}"#)],
+        )
+        assert code == EXIT_OK
+        assert out.contains("workflowtoken")
+        assert body_of(reqs[0]) == r#"{"slug":"w","input":{"a":1}}"#
+
+        let (_, _, pins) = says(
+            ["api", "user-agent", "pin", "--useragentguid", "g", "--pinned", "false"],
+            [("/v1/UserAgent/Pin", r#"{"result":true}"#)],
+        )
+        assert body_of(pins[0]) == r#"{"useragentguid":"g","pinned":false}"#
+
+        let (_, _, list) = says(
+            ["api", "task", "list", "--limit", "5", "--surface", "api"],
+            [("/v1/Task/List", NO_TASKS)],
+        )
+        assert body_of(list[0]) == r#"{"surface":"api","limit":5}"#
+    }
+}
+
+test "costly and destructive calls need --yes" {
+    provide { std.sys.Tty.Live } {
+        let calls: Vec<Vec<str>> = [
+            ["api", "workflow", "run", "--slug", "w"],
+            ["api", "workflow", "delete", "--slug", "w"],
+            ["api", "spend-limit", "set", "--scope", "account", "--amountusd", "5"],
+            ["gateway", "delete-file", "file-1"],
+        ]
+        for args in calls {
+            let (code, _, reqs) = says(args.clone(), [])
+            assert code == EXIT_USAGE
+            assert reqs.len() == 0
+        }
+    }
+}
+
+test "an unknown endpoint argument is a usage error" {
+    provide { std.sys.Tty.Live } {
+        let (code, _, _) = says(["api", "workflow", "run", "--nope"], [])
+        assert code == 99
+    }
+}

@@ -1,0 +1,71 @@
+namespace wiro
+
+// Wiro sends the same kind of field as a string on one endpoint and a number on another,
+// so answers are read leniently instead of through `@derive(std.Json)`.
+
+priv fn scalar_text(v: std.json.Value) -> Option<str> {
+    match v {
+        .Str { value } => .Some(value.clone()),
+        .Number { value } => .Some(value.text.clone()),
+        .Bool { value } => .Some("$value"),
+        _ => .None,
+    }
+}
+
+/// The member as text, or `.None` when it is missing, null or not a scalar.
+priv fn opt_text(v: std.json.Value, key: str) -> Option<str> {
+    if v.get_view(key) is .Some(x) { scalar_text(x) } else { .None }
+}
+
+priv fn text(v: std.json.Value, key: str) -> str { opt_text(v, key) ?? "" }
+
+priv fn number(v: std.json.Value, key: str) -> i64 {
+    std.num.parse_i64(text(v, key)) ?? 0
+}
+
+/// Whether the member is `true`, `1`, `"1"` or `"true"`.
+priv fn truthy(v: std.json.Value, key: str) -> bool {
+    let t = text(v, key)
+    t == "true" || t == "1"
+}
+
+priv fn members(v: std.json.Value, key: str) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    if v.get_view(key) is .Some(list) {
+        if list.is_array() {
+            for i in 0..list.len() {
+                if list.at_view(i) is .Some(x) { out.push(x.to_owned()) }
+            }
+        }
+    }
+    out
+}
+
+priv fn texts(v: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in members(v, key) {
+        if scalar_text(x) is .Some(t) { out.push(t.clone()) }
+    }
+    out
+}
+
+priv fn json_str(s: str) -> std.json.Value { std.json.Value.Str { value: s.clone() } }
+
+/// Adds a string member.
+pub fn put_text(mut o: std.json.ObjectBuilder, key: str, value: str) { o.push(key, json_str(value)) }
+
+pub fn put_texts(mut o: std.json.ObjectBuilder, key: str, values: Vec<str>) {
+    let items = std.buf.new<std.json.Value>()
+    for v in values { items.push(json_str(v)) }
+    o.push(key, std.json.Value.List { items })
+}
+
+pub fn put_bool(mut o: std.json.ObjectBuilder, key: str, value: bool) {
+    o.push(key, std.json.Value.Bool { value })
+}
+
+pub fn put_int(mut o: std.json.ObjectBuilder, key: str, value: i64) { o.push(key, std.json.Value.from_i64(value)) }
+
+pub fn put_float(mut o: std.json.ObjectBuilder, key: str, value: f64) { o.push(key, std.json.Value.from_f64(value)) }
+
+pub fn put_json(mut o: std.json.ObjectBuilder, key: str, value: std.json.Value) { o.push(key, value) }

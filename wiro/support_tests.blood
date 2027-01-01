@@ -1,0 +1,38 @@
+namespace wiro
+
+const TASK_DONE: str = r#"{"result":true,"errors":[],"total":"1","tasklist":[{"id":"7","socketaccesstoken":"tok","status":"task_postprocess_end","pexit":"0","modelslugowner":"wiro","modelslugproject":"flux","debugoutput":"","chargedcost":"0.0035","outputs":[{"name":"0.png","contenttype":"image/png","size":"12","url":"https://cdn1.wiro.ai/x/0.png"}]}]}"#
+const TASK_LOG_ERROR: str = r#"{"result":true,"errors":[],"total":"1","tasklist":[{"id":"7","status":"task_error","pexit":null,"outputs":[]}]}"#
+const LIMITED: str = r#"{"result":false,"errors":[{"code":96,"message":"limit reached"}]}"#
+
+fn replies(path: str, status: u16, body: str) -> http.ClientStubConfig {
+    http.ClientStubConfig {
+        routes: [http.StubRoute.text(.Post, http.StubMatch.Exact { path: path.clone() }, status, body)],
+    }
+}
+
+fn sent_text(req: http.ClientRequest) -> str {
+    match req.body {
+        .Json { data } => data.clone(),
+        .Text { data } => data.clone(),
+        .Bytes { data } => std.text.from_utf8_lossy(data),
+        .Empty => "",
+    }
+}
+
+fn prompt_input() -> std.json.Value {
+    let o = std.json.object()
+    put_text(mut o, "prompt", "hi")
+    std.json.ObjectBuilder.finish(move o)
+}
+
+fn sse(path: str, body: str) -> http.ClientStubConfig {
+    let headers = http.ClientHeaders.new()
+    http.ClientHeaders.set(mut headers, "content-type", "text/event-stream") ?? ()
+    http.ClientStubConfig {
+        routes: [
+            http.StubRoute.ok(.Post, http.StubMatch.Exact { path: path.clone() }, 200, headers, std.bytes.of_str(body)),
+            http.StubRoute.text(.Post, http.StubMatch.Exact { path: "/v1/Task/Detail" }, 200, TASK_DONE),
+        ],
+        chunk_size: 7,
+    }
+}

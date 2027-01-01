@@ -1,0 +1,110 @@
+namespace wiro
+
+pub const DEFAULT_BASE_URL: str = "https://api.wiro.ai/v1"
+
+/// Credentials and settings of a Wiro project. It holds no connection, so one value can serve
+/// every call.
+///
+/// Calls need an `http.Client`, a `crypto.Crypto` and a `std.sys.Clock`, which the program picks
+/// at its root. Tests provide `http.Client.Stub`.
+pub struct Client {
+    priv key: Option<std.Redacted<str>>,
+    priv secret: Option<std.Redacted<str>>,
+    priv base_url: str,
+    priv code: Option<str>,
+}
+
+/// A client for a project with API Key Only authentication.
+pub fn Client.new(key: str) -> Client {
+    Client {
+        key: .Some(std.Redacted.new<str>(key.clone())),
+        secret: .None,
+        base_url: DEFAULT_BASE_URL.clone(),
+        code: .None,
+    }
+}
+
+/// A client for a project with Signature-Based authentication. The secret is never sent,
+/// except to the LLM gateway, which takes no signatures.
+pub fn Client.signed(key: str, secret: str) -> Client {
+    Client { secret: .Some(std.Redacted.new<str>(secret.clone())), ..Client.new(key) }
+}
+
+/// A client without credentials, which can only read the public model catalog.
+pub fn Client.anonymous() -> Client {
+    Client { key: .None, ..Client.new("") }
+}
+
+/// Sends calls to another address, given without a trailing slash.
+pub fn Client.with_base_url(move c: Client, url: str) -> Client {
+    c.base_url = url.clone()
+    c
+}
+
+/// Sends a client or project code of the team in `x-wiro-code` with every call.
+pub fn Client.with_code(move c: Client, code: str) -> Client {
+    c.code = .Some(code.clone())
+    c
+}
+
+/// `HMAC-SHA256(key = API key, message = API secret + nonce)` in lowercase hex.
+priv fn signature(key: str, secret: str, nonce: str) -> str needs { crypto.Crypto } fails { Error } {
+    let message = "${secret}${nonce}"
+    let mac = crypto.hmac.sha256(std.bytes.of_str(key), std.bytes.of_str(message)) catch {
+        _ => fail Error.Invalid { message: "could not sign the request" }
+    }
+    std.enc.hex_str(mac)
+}
+
+priv fn with_header(move req: http.ClientRequest, name: str, value: str) -> http.ClientRequest fails { Error } {
+    try { http.ClientRequest.with_header(move req, name, value)? } catch {
+        // The value may be a credential, so it is not repeated.
+        _ => fail Error.Invalid { message: "the value for the $name header has characters a header cannot hold" }
+    }
+}
+
+priv fn authorize(c: Client, move req: http.ClientRequest) -> http.ClientRequest
+    needs { crypto.Crypto, std.sys.Clock } fails { Error } {
+    let out = move req
+    if c.code is .Some(code) { out = with_header(move out, "x-wiro-code", code)? }
+    if c.key is .Some(key) {
+        out = with_header(move out, "x-api-key", key.expose())?
+        if c.secret is .Some(secret) {
+            let nonce = "${std.sys.Clock.wall().ns / 1_000_000}"
+            let sig = signature(key.expose(), secret.expose(), nonce)?
+            out = with_header(move out, "x-nonce", nonce)?
+            out = with_header(move out, "x-signature", sig)?
+        }
+    }
+    out
+}
+
+priv fn refusal(status: u16, body: std.json.Value) -> Error {
+    let errors = members(body, "errors")
+    if errors.len() == 0 {
+        return Error.Api { status, code: 0, message: "no reason given" }
+    }
+    Error.Api { status, code: number(errors[0], "code"), message: text(errors[0], "message") }
+}
+
+priv fn send(c: Client, move req: http.ClientRequest) -> std.json.Value
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let signed = authorize(c, move req)?
+    let res = http.Client.execute(signed) catch {
+        e => fail Error.Transport { message: e.describe() }
+    }
+    let body = std.json.Value.parse_bytes(res.body) catch {
+        _ => fail Error.Decode { status: res.status, message: "the body is not JSON" }
+    }
+    // Most refusals come with HTTP 200, so `result` decides.
+    if !truthy(body, "result") { fail refusal(res.status, body) }
+    body
+}
+
+/// Calls any Wiro endpoint with a JSON body, such as `post("/Wallet/List", body)`, and returns
+/// the whole answer. Fails with [[wiro.Error.Api]] unless the answer has `result: true`.
+pub fn Client.post(c: Client, path: str, body: std.json.Value) -> std.json.Value
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let req = http.ClientRequest.post("${c.base_url}${path}").with_json_body(body.encode())
+    send(c, move req)?
+}

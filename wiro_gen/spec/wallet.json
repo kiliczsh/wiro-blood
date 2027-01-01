@@ -1,0 +1,47 @@
+[
+  {
+    "path": "/Wallet/List",
+    "effect": "read",
+    "summary": "Lists the balances of the wallet that pays.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Wallet/TransactionList",
+    "effect": "read",
+    "summary": "Lists the charges and deposits of the wallet.",
+    "files": [],
+    "fields": [
+      {
+        "name": "uuid",
+        "kind": "text",
+        "required": false,
+        "doc": "me, for the wallet of the key."
+      },
+      {
+        "name": "type",
+        "kind": "text",
+        "required": false,
+        "doc": "all, for every kind."
+      },
+      {
+        "name": "surface",
+        "kind": "text",
+        "required": false,
+        "doc": ""
+      },
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": ""
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": ""
+      }
+    ]
+  }
+]

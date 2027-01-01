@@ -1,0 +1,55 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct TaskArgs {
+    /// The task's id or token
+    @cli.Command(positional: true)
+    task: str
+    /// Wait until the task ends
+    @cli.Command(short: "w")
+    wait: bool
+    /// Seconds to wait
+    timeout: u64 = 600
+    /// Print the task as JSON
+    json: bool
+}
+
+fn task(a: TaskArgs) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let c = connect(true)?
+    let ref = wiro.TaskRef.parse(a.task)
+    let t = if a.wait { c.wait(ref, wiro.WaitOptions { timeout_s: a.timeout })? } else { c.task(ref)? }
+    show_task(t, a.json)?
+}
+
+@derive(cli.Command, Copy)
+struct TasksArgs {
+    /// How many tasks to list
+    @cli.Command(short: "n")
+    limit: u64 = 20
+    /// Only tasks that have not ended
+    running: bool
+    /// Print the tasks as JSON
+    json: bool
+}
+
+fn tasks(a: TasksArgs) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let page = connect(true)?.tasks(wiro.TaskQuery { running: a.running, limit: a.limit })?
+    if a.json {
+        show_json(json_list([t.raw.clone() for t in page.tasks]))?
+        return EXIT_OK
+    }
+    for t in page.tasks { say("${t.id}\t${t.status}\t${t.model}")? }
+    std.sys.Stdio.eprintln("${page.tasks.len()} of ${page.total} tasks")
+    EXIT_OK
+}
+
+@derive(cli.Command)
+struct TargetArgs {
+    /// The task's id or token
+    @cli.Command(positional: true)
+    task: str
+}

@@ -1,0 +1,61 @@
+namespace wiro_cli
+
+fn ask_secretly(prompt: str) -> str needs { std.sys.Stdio, std.sys.Tty } fails { wiro.Error } {
+    try { std.sys.Tty.prompt_no_echo(prompt, 4096)?.to_str()? } catch {
+        _ => fail wiro.Error.Invalid { message: "could not read the key; run 'wiro login' in a terminal" }
+    }
+}
+
+/// Checks the keys with a free call and saves them only if Wiro takes them.
+fn login(key: str, secret: str) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let k = key.trim()
+    let s = secret.trim()
+    if k.is_empty() { fail wiro.Error.Invalid { message: "the API key is empty; nothing was saved" } }
+    let c = Credentials { api_key: k, api_secret: if s.is_empty() { .None } else { .Some(s) } }
+    let _ = client_of(c).tasks(wiro.TaskQuery { limit: 1 })?
+    let path = save_credentials(c)?
+    std.sys.Stdio.eprintln("Wiro accepted the key. Saved to $path")
+    if std.sys.Env.var_non_empty("WIRO_API_KEY") is .Some(_) {
+        std.sys.Stdio.eprintln("WIRO_API_KEY is set too, and it wins over the saved key")
+    }
+    EXIT_OK
+}
+
+fn limit_text(l: wiro.Limit) -> str {
+    let what = if l.is_this_key { "this key" } else if l.scope == "account" { "whole account" } else { "${l.scope} ${l.label}" }
+    "${dollars(l.amount_usd)} per ${l.period}, ${dollars(l.spent_usd)} spent ($what)"
+}
+
+/// Shows which key is in use, what it may do, and the balance and limits behind it. Every call is free.
+fn status() -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let .Some(found) = find_credentials()? else { fail no_key() }
+    let c = client_of(found.0)
+    // Ask first, so that a refused key prints only the refusal.
+    let balance = c.balance()?
+    let info = c.key_info()?
+    let source = match found.1 {
+        .Environment => "from WIRO_API_KEY",
+        .Saved => "saved by wiro login",
+    }
+    let level = match info.access {
+        .Full => "Full Access",
+        .Run => "Run Access",
+        .Read => "Read Access, cannot run models",
+    }
+    say("key      ${masked(found.0.api_key)} ($source)")?
+    say("auth     ${if found.0.api_secret is .Some(_) { "signature" } else { "API key only" }}")?
+    say("access   $level")?
+    say("balance  ${dollars(balance)}")?
+    match info.limits {
+        .None => say("limit    not visible to a Read Access key")?,
+        .Some(limits) => {
+            if limits.len() == 0 { say("limit    none")? }
+            for l in limits { say("limit    ${limit_text(l)}")? }
+        },
+    }
+    EXIT_OK
+}

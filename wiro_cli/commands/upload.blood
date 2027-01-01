@@ -1,0 +1,8 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct UploadArgs {
+    /// The file to upload
+    @cli.Command(positional: true, complete: "files")
+    file: str
+}

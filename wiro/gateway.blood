@@ -1,0 +1,182 @@
+namespace wiro
+
+/// The LLM gateway, which speaks the OpenAI and Anthropic protocols.
+pub const GATEWAY_URL: str = "https://llm.wiro.ai/v1"
+
+/// Builds a gateway request. Unlike the rest of the API, the gateway takes the secret itself: a
+/// signature project sends `key:secret` in `x-api-key`, because that host accepts no signatures.
+priv fn gateway_request(c: Client, method: http.Method, path: str, body: Option<std.json.Value>) -> http.ClientRequest
+    fails { Error } {
+    let req = http.ClientRequest.new(method, "${GATEWAY_URL}${path}")
+    if c.key is .Some(key) {
+        let credential = match c.secret {
+            .Some(secret) => "${key.expose()}:${secret.expose()}",
+            .None => key.expose().to_owned(),
+        }
+        req = with_header(move req, "x-api-key", credential)?
+    }
+    if c.code is .Some(code) { req = with_header(move req, "x-wiro-code", code)? }
+    if path.starts_with("/messages") { req = with_header(move req, "anthropic-version", "2023-06-01")? }
+    if body is .Some(b) { req = http.ClientRequest.with_json_body(move req, b.encode()) }
+    http.ClientRequest.with_timeout(move req, STREAM_TIMEOUT)
+}
+
+priv fn gateway_refusal(status: u16, body: std.json.Value) -> Error {
+    let message = if body.get_view("error") is .Some(e) { text(e, "message") } else { "no reason given" }
+    Error.Api { status, code: 0, message }
+}
+
+priv fn gateway_answer(res: http.ClientResponse) -> std.json.Value fails { Error } {
+    if res.body.len() == 0 && res.status < 300 { return std.json.Value.Null }
+    let body = std.json.Value.parse_bytes(res.body) catch {
+        _ => fail Error.Decode { status: res.status, message: "the body is not JSON" }
+    }
+    if res.status >= 300 { fail gateway_refusal(res.status, body) }
+    body
+}
+
+/// Calls any gateway route, such as `gateway(.Get, "/models", .None)`.
+pub fn Client.gateway(c: Client, method: http.Method, path: str, body: Option<std.json.Value>) -> std.json.Value
+    needs { http.Client } fails { Error } {
+    let req = gateway_request(c, method, path, body)?
+    let res = http.Client.execute(req) catch {
+        e => fail Error.Transport { message: e.describe() }
+    }
+    gateway_answer(res)?
+}
+
+/// Lists the gateway's models with their prices and limits. Free, and needs no key.
+pub fn Client.gateway_models(c: Client, search: str, limit: u64) -> std.json.Value
+    needs { http.Client } fails { Error } {
+    let path = "/models?limit=$limit"
+    if !search.is_empty() { path = "$path&search=${path_part(search)}" }
+    c.gateway(.Get, path, .None)?
+}
+
+pub fn Client.gateway_model(c: Client, model: ModelId) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Get, "/models/${model.to_text()}", .None)?
+}
+
+/// `POST /chat/completions` (OpenAI Chat Completions). This spends money.
+pub fn Client.chat_completion(c: Client, body: std.json.Value) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Post, "/chat/completions", .Some(body.clone()))?
+}
+
+/// `POST /responses` (OpenAI Responses). This spends money.
+pub fn Client.response(c: Client, body: std.json.Value) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Post, "/responses", .Some(body.clone()))?
+}
+
+/// Reads a stored response.
+pub fn Client.stored_response(c: Client, id: str) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Get, "/responses/${path_part(id)}", .None)?
+}
+
+/// Deletes a stored response.
+pub fn Client.delete_response(c: Client, id: str) needs { http.Client } fails { Error } {
+    let _ = c.gateway(.Delete, "/responses/${path_part(id)}", .None)?
+}
+
+/// `POST /messages` (Anthropic Messages). This spends money.
+pub fn Client.message(c: Client, body: std.json.Value) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Post, "/messages", .Some(body.clone()))?
+}
+
+/// Estimates the input tokens of a Messages request. Free.
+pub fn Client.count_tokens(c: Client, body: std.json.Value) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Post, "/messages/count_tokens", .Some(body.clone()))?
+}
+
+/// Reads the cost and usage of a finished gateway call by the id of its answer.
+pub fn Client.generation(c: Client, id: str) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Get, "/generation/${path_part(id)}", .None)?
+}
+
+pub fn Client.gateway_files(c: Client) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Get, "/files", .None)?
+}
+
+pub fn Client.gateway_file(c: Client, id: str) -> std.json.Value needs { http.Client } fails { Error } {
+    c.gateway(.Get, "/files/${path_part(id)}", .None)?
+}
+
+pub fn Client.delete_gateway_file(c: Client, id: str) needs { http.Client } fails { Error } {
+    let _ = c.gateway(.Delete, "/files/${path_part(id)}", .None)?
+}
+
+/// Uploads a file for use in gateway requests, up to 50 MiB.
+pub fn Client.upload_gateway_file(c: Client, file: Upload) -> std.json.Value needs { http.Client } fails { Error } {
+    let fields = std.json.object()
+    put_text(mut fields, "purpose", "assistants")
+    let part = Upload { field: "file", name: file.name.clone(), data: file.data.clone() }
+    let form = form_request("${GATEWAY_URL}/files", std.json.ObjectBuilder.finish(move fields), [part])?
+    let auth = gateway_request(c, .Post, "/files", .None)?
+    for name in ["x-api-key", "x-wiro-code"] {
+        if auth.headers.get(name) is .Some(v) { form = with_header(move form, name, v)? }
+    }
+    let res = http.Client.execute(form) catch { e => fail Error.Transport { message: e.describe() } }
+    gateway_answer(res)?
+}
+
+priv fn path_part(s: str) -> str {
+    let out = ""
+    std.url.encode_component(mut out, s)
+    out
+}
+
+/// A finished chat answer.
+pub struct ChatReply {
+    pub text: str,
+    /// `stop`, `length`, `tool_calls` or `content_filter`.
+    pub finish: str,
+    /// What it cost in USD, when the gateway said.
+    pub cost: Option<str>,
+}
+
+/// Streams a Chat Completions request, calling `on_text` with each new piece of the answer.
+/// `stream` and `stream_options` are set here. This spends money.
+pub fn Client.chat_stream(c: Client, body: std.json.Value, on_text: |str| -> () fails E) -> ChatReply
+    needs { http.Client } fails { Error, E } {
+    let full = std.json.object()
+    if body is .Object { keys, values } {
+        for i in 0..keys.len() {
+            if keys[i] != "stream" && keys[i] != "stream_options" { full.push(keys[i], values[i]) }
+        }
+    } else {
+        fail invalid("the body of a chat must be a JSON object")
+    }
+    put_bool(mut full, "stream", true)
+    let options = std.json.object()
+    put_bool(mut options, "include_usage", true)
+    full.push("stream_options", std.json.ObjectBuilder.finish(move options))
+    let req = gateway_request(c, .Post, "/chat/completions", .Some(std.json.ObjectBuilder.finish(move full)))?
+    let reply = ChatReply { text: "", finish: "", cost: .None }
+    let complete = false
+    let other = stream_events(req) { event =>
+        if event.data == "[DONE]" {
+            complete = true
+            false
+        } else {
+            let data = std.json.Value.parse(event.data) ?? std.json.Value.Null
+            if data.get_view("error") is .Some(_) { fail gateway_refusal(200, data) }
+            for choice in members(data, "choices") {
+                if choice.get_view("delta") is .Some(delta) {
+                    let piece = text(delta, "content")
+                    if !piece.is_empty() {
+                        reply.text.push(piece)
+                        on_text(piece)?
+                    }
+                }
+                if opt_text(choice, "finish_reason") is .Some(f) { reply.finish = f.clone() }
+            }
+            if data.get_view("usage") is .Some(usage) { reply.cost = opt_text(usage, "cost") }
+            true
+        }
+    }?
+    if other is .Some(res) {
+        let _ = gateway_answer(res)?
+        fail Error.Decode { status: res.status, message: "the gateway did not stream" }
+    }
+    if !complete { fail Error.Transport { message: "the stream broke off before the answer was complete" } }
+    reply
+}

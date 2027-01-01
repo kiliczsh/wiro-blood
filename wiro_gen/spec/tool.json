@@ -1,0 +1,158 @@
+[
+  {
+    "path": "/Tool/Categories",
+    "effect": "read",
+    "summary": "Lists the model categories.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Tool/Changes",
+    "effect": "read",
+    "summary": "Returns the public list of model changes.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Tool/Detail",
+    "effect": "read",
+    "summary": "Returns full details for a specific model, including its input parameters, pricing, categories, and configuration.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slugowner",
+        "kind": "text",
+        "required": true,
+        "doc": "Model owner slug (e.g."
+      },
+      {
+        "name": "slugproject",
+        "kind": "text",
+        "required": true,
+        "doc": "Model project slug (e.g."
+      },
+      {
+        "name": "summary",
+        "kind": "bool",
+        "required": false,
+        "doc": "Return summarized data."
+      }
+    ]
+  },
+  {
+    "path": "/Tool/Explore",
+    "effect": "read",
+    "summary": "Lists curated models by category.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Tool/List",
+    "effect": "read",
+    "summary": "Returns a paginated list of available models.",
+    "files": [],
+    "fields": [
+      {
+        "name": "start",
+        "kind": "text",
+        "required": false,
+        "doc": "Offset for pagination (default."
+      },
+      {
+        "name": "limit",
+        "kind": "text",
+        "required": false,
+        "doc": "Number of results to return (default."
+      },
+      {
+        "name": "search",
+        "kind": "text",
+        "required": false,
+        "doc": "Search query to filter models by name."
+      },
+      {
+        "name": "sort",
+        "kind": "text",
+        "required": false,
+        "doc": "Sort field."
+      },
+      {
+        "name": "order",
+        "kind": "text",
+        "required": false,
+        "doc": "Sort direction."
+      },
+      {
+        "name": "categories",
+        "kind": "texts",
+        "required": false,
+        "doc": "Filter by categories (e.g."
+      },
+      {
+        "name": "tags",
+        "kind": "texts",
+        "required": false,
+        "doc": "Filter by tags."
+      },
+      {
+        "name": "slugowner",
+        "kind": "text",
+        "required": false,
+        "doc": "Filter by model owner slug."
+      },
+      {
+        "name": "hideworkflows",
+        "kind": "bool",
+        "required": false,
+        "doc": "Hide workflow models from results (recommended."
+      },
+      {
+        "name": "summary",
+        "kind": "bool",
+        "required": false,
+        "doc": "Return summarized model data (recommended for listings)."
+      }
+    ]
+  },
+  {
+    "path": "/Tool/Regions",
+    "effect": "read",
+    "summary": "Returns the regions, and every model in the public catalog with the regions it runs in.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Tool/SimilarTools",
+    "effect": "read",
+    "summary": "Lists models like one model.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slugowner",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      },
+      {
+        "name": "slugproject",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      }
+    ]
+  },
+  {
+    "path": "/Tool/Tags",
+    "effect": "read",
+    "summary": "Lists the tags in use.",
+    "files": [],
+    "fields": [
+      {
+        "name": "type",
+        "kind": "text",
+        "required": true,
+        "doc": "What the tags are on, such as model."
+      }
+    ]
+  }
+]

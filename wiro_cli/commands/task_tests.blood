@@ -1,0 +1,18 @@
+namespace wiro_cli
+
+test "a failed task exits 1 and a timeout exits 3" {
+    provide {
+        http.Client.Stub(api([("/v1/Task/Detail", r#"{"result":true,"tasklist":[{"id":"7","status":"task_postprocess_end","pexit":"1","outputs":[]}]}"#)])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live
+    } {
+        std.sys.Env.Test.set("WIRO_API_KEY", "k")
+        assert execute(parse(["task", "7"])?) == EXIT_FAILED
+    }
+    provide {
+        http.Client.Stub(api([("/v1/Task/Detail", r#"{"result":true,"tasklist":[{"id":"7","status":"task_start"}]}"#)])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live
+    } {
+        std.sys.Env.Test.set("WIRO_API_KEY", "k")
+        assert execute(parse(["task", "7", "--wait", "--timeout", "5"])?) == EXIT_TIMEOUT
+    }
+}

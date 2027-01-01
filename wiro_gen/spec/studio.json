@@ -1,0 +1,274 @@
+[
+  {
+    "path": "/Studio/Message/Cancel",
+    "effect": "write",
+    "summary": "Stops a turn that is queued or running.",
+    "files": [],
+    "fields": [
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The message id."
+      },
+      {
+        "name": "agenttoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The turn token."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The message's session."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/ClearSession",
+    "effect": "delete",
+    "summary": "Deletes your messages in a session and starts Studio's memory of it fresh.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/DeleteSession",
+    "effect": "delete",
+    "summary": "Deletes a session's messages and its display name.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/Detail",
+    "effect": "read",
+    "summary": "Returns one message and its reply.",
+    "files": [],
+    "fields": [
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The message id from Send."
+      },
+      {
+        "name": "agenttoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The turn token from Send."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The message's session."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/History",
+    "effect": "read",
+    "summary": "Returns the messages of one session, newest first.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Messages per page."
+      },
+      {
+        "name": "before",
+        "kind": "text",
+        "required": false,
+        "doc": "A message guid."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/RenameSession",
+    "effect": "write",
+    "summary": "Sets a session's display name, the name shown in the session list on wiro.ai.",
+    "files": [],
+    "fields": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "The display name, up to 40 characters."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/Send",
+    "effect": "spend",
+    "summary": "Sends a message to Studio.",
+    "files": [],
+    "fields": [
+      {
+        "name": "message",
+        "kind": "text",
+        "required": true,
+        "doc": "Your request, as you would type it in Studio."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session to send to."
+      },
+      {
+        "name": "model",
+        "kind": "text",
+        "required": false,
+        "doc": "The chat model for this turn."
+      },
+      {
+        "name": "piiprotection",
+        "kind": "text",
+        "required": false,
+        "doc": "off, ai, client or live."
+      },
+      {
+        "name": "piimap",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the ai level."
+      },
+      {
+        "name": "piinew",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the client and live levels."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/SendForm",
+    "effect": "spend",
+    "summary": "The same as Message/Send, as multipart/form-data, so you can attach files such as a product photo or a logo.",
+    "files": [
+      "attachments"
+    ],
+    "fields": [
+      {
+        "name": "message",
+        "kind": "text",
+        "required": false,
+        "doc": "Your request."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session to send to."
+      },
+      {
+        "name": "model",
+        "kind": "text",
+        "required": false,
+        "doc": "As in Send."
+      },
+      {
+        "name": "piiprotection",
+        "kind": "text",
+        "required": false,
+        "doc": "off, ai, client or live."
+      },
+      {
+        "name": "piimap",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the ai level."
+      },
+      {
+        "name": "piinew",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the client and live levels."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Message/Sessions",
+    "effect": "read",
+    "summary": "Lists your Studio sessions in the key's workspace, most recent first, including those started on wiro.ai.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Studio/Status",
+    "effect": "read",
+    "summary": "Returns the wallet check, the chat models Studio can use and the project Studio works on.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Studio/Task/DeleteOutput",
+    "effect": "delete",
+    "summary": "Deletes the output and input files of one of your Studio runs once it has finished or was cancelled.",
+    "files": [],
+    "fields": [
+      {
+        "name": "id",
+        "kind": "text",
+        "required": true,
+        "doc": "The run's id from Studio/Tasks."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Tasks",
+    "effect": "read",
+    "summary": "Lists the model runs Studio started for you in the key's workspace, newest first, across all your Studio sessions, including those on wiro.ai.",
+    "files": [],
+    "fields": [
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "How many recent runs to return."
+      }
+    ]
+  },
+  {
+    "path": "/Studio/Transactions",
+    "effect": "read",
+    "summary": "Lists the wallet charges for your Studio use in the key's workspace, newest first.",
+    "files": [],
+    "fields": [
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Default 50, maximum 200."
+      }
+    ]
+  }
+]

@@ -1,0 +1,259 @@
+namespace wiro
+
+/// What a run returns at once. Keep `token` or `id` to follow the task.
+@derive(std.Eq)
+pub struct Run { pub id: str, pub token: str }
+
+/// Names an existing task.
+@derive(std.Eq)
+pub enum TaskRef {
+    Id { id: str },
+    /// The `socketaccesstoken` of the run.
+    Token { token: str },
+}
+
+/// Reads digits as a task id and anything else as a token.
+pub fn TaskRef.parse(s: str) -> TaskRef {
+    for b in std.bytes.of_str(s) {
+        if b < '0' || b > '9' { return TaskRef.Token { token: s.clone() } }
+    }
+    TaskRef.Id { id: s.clone() }
+}
+
+pub fn TaskRef.to_text(r: TaskRef) -> str {
+    match r {
+        .Id { id } => id.clone(),
+        .Token { token } => token.clone(),
+    }
+}
+
+/// One result of a task: a file with a `url`, or the structured answer of a text model, whose
+/// `kind` is `raw` and whose `url` is empty.
+pub struct Output { pub name: str, pub kind: str, pub size: str, pub url: str }
+
+pub struct Task {
+    pub id: str,
+    /// Empty for a Read Access key.
+    pub token: str,
+    pub status: str,
+    /// The exit code of the model, which is `0` on success.
+    pub exit: Option<str>,
+    /// The `owner/model` that ran.
+    pub model: str,
+    pub outputs: Vec<Output>,
+    /// The text a model wrote. For text models this is the answer.
+    pub output_text: str,
+    pub error_text: str,
+    /// What the run cost in USD. It is `.None` until the charge is booked.
+    pub charged: Option<str>,
+    /// The whole entry as Wiro sent it.
+    pub raw: std.json.Value,
+}
+
+/// Whether the task has ended. `task_error` does not end a task.
+pub fn Task.is_done(t: Task) -> bool {
+    t.status == "task_postprocess_end" || t.status == "task_cancel"
+}
+
+/// Whether the task ended and its model succeeded.
+pub fn Task.succeeded(t: Task) -> bool {
+    t.status == "task_postprocess_end" && (t.exit ?? "") == "0"
+}
+
+priv fn read_outputs(v: std.json.Value, key: str) -> Vec<Output> {
+    let outputs: Vec<Output> = []
+    for o in members(v, key) {
+        outputs.push(Output {
+            name: text(o, "name"),
+            kind: text(o, "contenttype"),
+            size: text(o, "size"),
+            url: text(o, "url"),
+        })
+    }
+    outputs
+}
+
+priv fn read_task(v: std.json.Value) -> Task {
+    Task {
+        id: text(v, "id"),
+        token: text(v, "socketaccesstoken"),
+        status: text(v, "status"),
+        exit: opt_text(v, "pexit"),
+        model: "${text(v, "modelslugowner")}/${text(v, "modelslugproject")}",
+        outputs: read_outputs(v, "outputs"),
+        output_text: text(v, "debugoutput"),
+        error_text: text(v, "debugerror"),
+        charged: opt_text(v, "chargedcost"),
+        raw: v.clone(),
+    }
+}
+
+/// Starts a model with a JSON object of its inputs. This spends money.
+///
+/// After [[wiro.Error.Transport]] the run may have started all the same: look at
+/// [[wiro.Client.tasks]] before running it again.
+pub fn Client.run(c: Client, model: ModelId, input: std.json.Value) -> Run
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    if !input.is_object() { fail invalid("the input of a model must be a JSON object") }
+    let res = c.post("/Run/${model.to_text()}", input)?
+    Run { id: text(res, "taskid"), token: text(res, "socketaccesstoken") }
+}
+
+/// Starts a model with local files. Each file's `field` is the id of the input it is for. This
+/// spends money. It first reads the model, which is free, to learn how each input takes files.
+pub fn Client.run_with_files(c: Client, model: ModelId, input: std.json.Value, files: Vec<Upload>) -> Run
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    if !input.is_object() { fail invalid("the input of a model must be a JSON object") }
+    let fields = complete_form(c.model(model)?, input, files)?
+    let res = c.post_form("/Run/${model.to_text()}", fields, files)?
+    Run { id: text(res, "taskid"), token: text(res, "socketaccesstoken") }
+}
+
+/// Checks the files against the model's inputs. A form must also carry the empty URL twin of a
+/// `fileinput` or `multifileinput` that gets a file.
+priv fn complete_form(model: Model, input: std.json.Value, files: Vec<Upload>) -> std.json.Value fails { Error } {
+    let out = std.json.object()
+    if input is .Object { keys, values } {
+        for i in 0..keys.len() { out.push(keys[i], values[i]) }
+    }
+    let done: Vec<str> = []
+    for f in files {
+        let kind = ""
+        for p in model.params { if p.id == f.field { kind = p.kind.clone() } }
+        if !kind.ends_with("fileinput") { fail invalid("${model.slug} has no file input called ${f.field}") }
+        let twin = if kind == "fileinput" {
+            "${f.field}Url"
+        } else if kind == "multifileinput" && f.field.ends_with("Multiple") {
+            "${f.field[..f.field.len() - 8]}UrlMultiple"
+        } else {
+            ""
+        }
+        let seen = twin.is_empty() || input.get_view(twin) is .Some(_)
+        for d in done { if d == twin { seen = true } }
+        if !seen {
+            put_text(mut out, twin, "")
+            done.push(twin)
+        }
+    }
+    std.json.ObjectBuilder.finish(move out)
+}
+
+/// Like [[wiro.Client.run]], but tries again when the concurrency limit refuses the run, after 2,
+/// 4, 8 and up to 60 seconds. No other failure is retried, because the run may have started.
+pub fn Client.run_queued(c: Client, model: ModelId, input: std.json.Value, attempts: u64) -> Run
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let delay: i64 = 2
+    for _ in 1..attempts {
+        let outcome: Result<Run, Error> = try c.run(model, input)
+        match move outcome {
+            .Ok(run) => return run,
+            .Err(e) => if !e.is_concurrency_limit() { fail e },
+        }
+        std.sys.Clock.sleep(std.time.seconds(delay))
+        delay = std.num.min(delay * 2, 60)
+    }
+    c.run(model, input)?
+}
+
+/// Reads a task as it is now.
+pub fn Client.task(c: Client, task: TaskRef) -> Task
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let body = std.json.object()
+    match task {
+        .Id { id } => put_text(mut body, "taskid", id),
+        .Token { token } => put_text(mut body, "tasktoken", token),
+    }
+    let res = c.post("/Task/Detail", std.json.ObjectBuilder.finish(move body))?
+    let found = members(res, "tasklist")
+    if found.len() == 0 { fail invalid("there is no task ${task.to_text()}") }
+    read_task(found[0])
+}
+
+@derive(Copy)
+pub struct WaitOptions { pub timeout_s: u64 = 600, pub interval_s: u64 = 3 }
+
+/// Failed status lookups in a row that [[wiro.Client.wait]] puts up with.
+const MAX_LOST_POLLS: u64 = 3
+
+/// Longer waits are cut to 30 days, so the limit fits the clock.
+const MAX_WAIT_S: u64 = 2_592_000
+
+/// Polls until the task ends, also when its model failed: check [[wiro.Task.succeeded]].
+/// Fails with [[wiro.Error.WaitTimeout]] when `timeout_s` passes first, and the task goes on.
+pub fn Client.wait(c: Client, task: TaskRef, options: WaitOptions) -> Task
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let start = std.sys.Clock.now()
+    let limit = std.num.min(options.timeout_s, MAX_WAIT_S) * 1_000_000_000
+    let status = "unknown"
+    let lost: u64 = 0
+    loop {
+        let outcome: Result<Task, Error> = try c.task(task)
+        match move outcome {
+            .Ok(t) => {
+                if t.is_done() { return t }
+                status = t.status.clone()
+                lost = 0
+            },
+            .Err(e) => {
+                lost = lost + 1
+                let transient = match e {
+                    .Transport { .. } | .Decode { .. } => true,
+                    _ => false,
+                }
+                if !transient || lost > MAX_LOST_POLLS { fail e }
+            },
+        }
+        if std.sys.Clock.now() - start >= limit {
+            fail Error.WaitTimeout { task: task.to_text(), status }
+        }
+        std.sys.Clock.sleep(std.time.seconds(options.interval_s.to_i64()))
+    }
+}
+
+pub struct TaskPage { pub total: i64, pub tasks: Vec<Task> }
+
+pub struct TaskQuery {
+    /// Only tasks that came in one way, such as `api`, `web` or `mcp`.
+    pub surface: str = "",
+    /// Only tasks that have not ended.
+    pub running: bool = false,
+    pub start: u64 = 0,
+    pub limit: u64 = 20,
+}
+
+/// Lists tasks, newest first. A Run Access or Read Access key sees only its own project's.
+pub fn Client.tasks(c: Client, q: TaskQuery) -> TaskPage
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let body = std.json.object()
+    body.push("start", std.json.Value.from_u64(q.start))
+    body.push("limit", std.json.Value.from_u64(q.limit))
+    if !q.surface.is_empty() { put_text(mut body, "surface", q.surface) }
+    if q.running { put_text(mut body, "type", "running") }
+    let res = c.post("/Task/List", std.json.ObjectBuilder.finish(move body))?
+    let tasks: Vec<Task> = []
+    for v in members(res, "tasklist") { tasks.push(read_task(v)) }
+    TaskPage { total: number(res, "total"), tasks }
+}
+
+/// Cancels a task that is still queued. Wiro takes only an id here, so a token costs one lookup.
+pub fn Client.cancel(c: Client, task: TaskRef)
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let id = match task {
+        .Id { id } => id.clone(),
+        .Token { .. } => c.task(task)?.id,
+    }
+    let body = std.json.object()
+    put_text(mut body, "taskid", id)
+    let _ = c.post("/Task/Cancel", std.json.ObjectBuilder.finish(move body))?
+}
+
+/// Stops a running task. A text model hosted by Wiro is billed for the time it ran.
+pub fn Client.kill(c: Client, task: TaskRef)
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let body = std.json.object()
+    match task {
+        .Id { id } => put_text(mut body, "taskid", id),
+        .Token { token } => put_text(mut body, "socketaccesstoken", token),
+    }
+    let _ = c.post("/Task/Kill", std.json.ObjectBuilder.finish(move body))?
+}

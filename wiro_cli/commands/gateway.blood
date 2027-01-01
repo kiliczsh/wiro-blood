@@ -1,0 +1,100 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+enum GatewayCommand {
+    /// List the gateway's models with prices and limits
+    Models(GatewayModelsArgs),
+    /// Show one model
+    Model(ModelOnlyArgs),
+    /// OpenAI Chat Completions (this spends money)
+    Chat(BodyArgs),
+    /// OpenAI Responses (this spends money)
+    Response(BodyArgs),
+    /// Anthropic Messages (this spends money)
+    Message(BodyArgs),
+    /// Estimate the input tokens of a Messages request
+    CountTokens(BodyArgs),
+    /// Show the usage and cost of a finished call
+    Generation(IdArgs),
+    /// Show a stored response
+    StoredResponse(IdArgs),
+    /// Delete a stored response
+    DeleteResponse(DeleteArgs),
+    /// List uploaded files
+    Files,
+    /// Show an uploaded file
+    File(IdArgs),
+    /// Upload a file for use in requests
+    UploadFile(UploadArgs),
+    /// Delete an uploaded file
+    DeleteFile(DeleteArgs),
+}
+
+@derive(cli.Command)
+struct GatewayModelsArgs {
+    /// Words to search for
+    @cli.Command(positional: true)
+    search: Option<str>
+    /// How many models to list
+    @cli.Command(short: "n")
+    limit: u64 = 20
+}
+
+@derive(cli.Command)
+struct ModelOnlyArgs {
+    /// The model, as owner/model
+    @cli.Command(positional: true)
+    model: str
+}
+
+@derive(cli.Command)
+struct BodyArgs {
+    /// The request body: JSON, or @FILE to read it from a file
+    @cli.Command(positional: true)
+    body: str
+}
+
+@derive(cli.Command)
+struct IdArgs {
+    /// The id
+    @cli.Command(positional: true)
+    id: str
+}
+
+@derive(cli.Command)
+struct DeleteArgs {
+    /// The id
+    @cli.Command(positional: true)
+    id: str
+    /// Go ahead
+    yes: bool
+}
+
+fn gateway(a: GatewayCommand) -> u8
+    needs { http.Client, std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { wiro.Error } {
+    let answer = match a {
+        .Models(x) => connect(false)?.gateway_models(x.search.clone() ?? "", x.limit)?,
+        .Model(x) => connect(false)?.gateway_model(wiro.ModelId.parse(x.model)?)?,
+        .Chat(x) => connect(true)?.chat_completion(json_arg("body", x.body)?)?,
+        .Response(x) => connect(true)?.response(json_arg("body", x.body)?)?,
+        .Message(x) => connect(true)?.message(json_arg("body", x.body)?)?,
+        .CountTokens(x) => connect(true)?.count_tokens(json_arg("body", x.body)?)?,
+        .Generation(x) => connect(true)?.generation(x.id)?,
+        .StoredResponse(x) => connect(true)?.stored_response(x.id)?,
+        .DeleteResponse(x) => {
+            confirm(x.yes, "This deletes data.")?
+            connect(true)?.delete_response(x.id)?
+            return EXIT_OK
+        },
+        .Files => connect(true)?.gateway_files()?,
+        .File(x) => connect(true)?.gateway_file(x.id)?,
+        .UploadFile(x) => connect(true)?.upload_gateway_file(wiro.Upload.read("file", x.file)?)?,
+        .DeleteFile(x) => {
+            confirm(x.yes, "This deletes data.")?
+            connect(true)?.delete_gateway_file(x.id)?
+            return EXIT_OK
+        },
+    }
+    show_json(answer)?
+    EXIT_OK
+}

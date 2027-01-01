@@ -1,0 +1,61 @@
+[
+  {
+    "path": "/DataStorage/List",
+    "effect": "read",
+    "summary": "Returns the Data Storage rules of the call's workspace, its connected storages, what a rule can choose, and how the call itself counts.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/DataStorage/Remove",
+    "effect": "control",
+    "summary": "Removes a rule from the call's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "The rule's guid from /DataStorage/List."
+      }
+    ]
+  },
+  {
+    "path": "/DataStorage/Set",
+    "effect": "control",
+    "summary": "Adds a rule to the call's workspace, or replaces the rule with the same scope and target.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "location",
+        "kind": "text",
+        "required": false,
+        "doc": "Where Wiro stores the files."
+      },
+      {
+        "name": "storageguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The storage of your own that gets a copy."
+      },
+      {
+        "name": "copies",
+        "kind": "text",
+        "required": false,
+        "doc": "What is copied there."
+      }
+    ]
+  }
+]

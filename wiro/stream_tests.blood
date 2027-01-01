@@ -1,0 +1,32 @@
+namespace wiro
+
+test "a streamed run hands over growing snapshots and the finished task" {
+    let events = "event: start\ndata: {\"taskid\":\"7\"}\n\n: keep-alive\n\nevent: task_output\ndata: {\"segments\":[{\"type\":\"thinking\",\"text\":\"hm\"},{\"type\":\"answer\",\"text\":\"He\"}]}\n\nevent: task_output\ndata: {\"segments\":[{\"type\":\"answer\",\"text\":\"Hello\"}]}\n\nevent: done\ndata: {\"tasklist\":[{\"id\":\"7\",\"status\":\"task_postprocess_end\",\"pexit\":\"0\",\"debugoutput\":\"Hello\"}]}\n\n"
+    provide { http.Client.Stub(sse("/v1/Run/a/b/sync", events)), crypto.Unaudited, std.sys.Clock.Test } {
+        let seen = ""
+        let t = Client.new("k").run_stream(ModelId.parse("a/b")?, prompt_input(), WaitOptions {}) { s =>
+            seen.push("${s.thinking}/${s.answer};")
+        }?
+        assert seen == "hm/He;/Hello;"
+        assert t.succeeded() && t.output_text == "Hello"
+        assert http.ClientStubCtrl.request_count() == 1
+        assert http.ClientStubCtrl.open_body_count() == 0
+    }
+}
+
+test "a broken stream follows the same task and never runs it again" {
+    provide { http.Client.Stub(sse("/v1/Run/a/b/sync", "event: start\ndata: {\"taskid\":\"7\"}\n\n")), crypto.Unaudited, std.sys.Clock.Test } {
+        let t = Client.new("k").run_stream(ModelId.parse("a/b")?, prompt_input(), WaitOptions {}) { _s => () }?
+        assert t.succeeded()
+        let reqs = http.ClientStubCtrl.requests()
+        assert reqs.len() == 2
+        assert sent_text(reqs[1]) == r#"{"taskid":"7"}"#
+    }
+}
+
+test "a refused stream is an API error" {
+    provide { http.Client.Stub(replies("/v1/Run/a/b/sync", 200, LIMITED)), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Task, Error> = try Client.new("k").run_stream(ModelId.parse("a/b")?, prompt_input(), WaitOptions {}) { _s => () }
+        if r is .Err(e) { assert e.is_concurrency_limit() } else { assert false }
+    }
+}

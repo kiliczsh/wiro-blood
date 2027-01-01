@@ -1,0 +1,118 @@
+namespace wiro_gen
+
+fn cli_type(k: Kind) -> str {
+    match k {
+        .Text | .Json => "str",
+        .Texts => "Vec<str>",
+        .Bool => "OnOff",
+        .Int => "i64",
+        .Float => "f64",
+    }
+}
+
+fn cli_needs(files: bool) -> str {
+    let extra = if files { ", std.sys.Fs" } else { "" }
+    "needs { http.Client, crypto.Crypto, std.sys.Clock$extra } fails { wiro.Error }"
+}
+
+/// Whether the endpoint takes any number of files, and not exactly one.
+fn many_files(e: Endpoint) -> bool { e.file_field == "attachments" }
+
+/// The arguments of an endpoint's command.
+fn cli_args(e: Endpoint) -> str {
+    let out = "@derive(cli.Command${if e.is_copy() { ", Copy" } else { "" }})\nstruct ${e.type_name()}Args {\n"
+    for f in e.fields {
+        let kind = cli_type(f.kind)
+        if !f.required && f.kind != Kind.Texts { kind = "Option<$kind>" }
+        let help = without_dot(f.doc)
+        if f.kind == Kind.Json {
+            help = "${if help.is_empty() { "" } else { "$help; " }}JSON, or @FILE to read it from a file"
+        }
+        out.push(doc(help, "    "))
+        out.push("    ${ident(f.name)}: $kind\n")
+    }
+    if e.has_files() {
+        out.push(doc(if many_files(e) { "A file to attach; repeatable" } else { "The file to send" }, "    "))
+        out.push("    upload: ${if many_files(e) { "Vec<str>" } else { "str" }}\n")
+    }
+    let warning = e.effect.warning()
+    if !warning.is_empty() {
+        out.push(doc("Go ahead. ${without_dot(warning)}", "    "))
+        out.push("    yes: bool\n")
+    }
+    out.push("}\n")
+    out
+}
+
+/// Turns the arguments into the SDK's request and sends it.
+fn cli_send(e: Endpoint) -> str {
+    let name = e.type_name()
+    let out = "fn ${name}Args.send(a: ${name}Args, c: wiro.Client) -> std.json.Value\n"
+    out.push("    ${cli_needs(e.reads_files())} {\n")
+    let warning = e.effect.warning()
+    if !warning.is_empty() { out.push("    confirm(a.yes, \"$warning\")?\n") }
+    for f in e.fields {
+        if f.kind == Kind.Json {
+            let n = ident(f.name)
+            out.push("    let $n = ${if f.required { "json_arg" } else { "opt_json_arg" }}(\"${f.name}\", a.$n)?\n")
+        }
+    }
+    if e.has_files() {
+        let read = if many_files(e) { "read_uploads" } else { "read_upload" }
+        out.push("    let files = $read(\"${e.file_field}\", a.upload)?\n")
+    }
+    out.push("    wiro.api.$name {\n")
+    for f in e.fields {
+        let n = ident(f.name)
+        out.push(match f.kind {
+            .Json => "        $n,\n",
+            .Bool => if f.required { "        $n: a.$n.is_on(),\n" } else { "        $n: opt_on(a.$n),\n" },
+            .Int | .Float => "        $n: a.$n,\n",
+            .Text | .Texts => "        $n: a.$n.clone(),\n",
+        })
+    }
+    if e.has_files() { out.push("        files,\n") }
+    out.push("    }.send(c)?\n}\n")
+    out
+}
+
+/// The commands under one group. `UserAgent` holds its endpoints and the group
+/// `UserAgent/Message`, so a call reads `wiro api user-agent message send`. The empty group is
+/// `wiro api` itself.
+fn cli_group(group: str, all: Vec<Endpoint>) -> str {
+    let under = if group.is_empty() { "/" } else { "/$group/" }
+    let prefix = group.replace("/", "")
+    let variants = ""
+    let arms = ""
+    let files = false
+    let copies = true
+    let seen: Vec<str> = []
+    for e in all {
+        if !e.path.starts_with(under) { continue }
+        files = files || e.reads_files()
+        copies = copies && e.is_copy()
+        let tail = e.path[under.len()..].clone()
+        let rest = tail.split("/")
+        let key = rest[0].clone()
+        if rest.len() == 1 {
+            variants.push(doc(without_dot(e.summary), "    "))
+            if e.has_args() {
+                variants.push("    $key(${e.type_name()}Args),\n")
+                arms.push("        .$key(x) => x.send(c)?,\n")
+            } else {
+                variants.push("    $key,\n")
+                arms.push("        .$key => wiro.api.${e.type_name()} {}.send(c)?,\n")
+            }
+            continue
+        }
+        let known = false
+        for s in seen { if s == key { known = true } }
+        if known { continue }
+        variants.push(doc("Calls on ${words(key, " ")}", "    "))
+        variants.push("    $key($prefix${key}Api),\n")
+        arms.push("        .$key(x) => x.send(c)?,\n")
+        seen.push(key)
+    }
+    let name = "${prefix}Api"
+    "@derive(cli.Command${if copies { ", Copy" } else { "" }})\nenum $name {\n$variants}\n\nfn $name.send(a: $name, c: wiro.Client) -> std.json.Value\n    ${cli_needs(files)} {\n    match a {\n$arms    }\n}\n"
+}

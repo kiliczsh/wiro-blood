@@ -1,0 +1,31 @@
+namespace wiro_cli
+
+const RUN_OK: str = r#"{"result":true,"taskid":"7","socketaccesstoken":"tok"}"#
+
+test "run waits and prints the file" {
+    provide {
+        http.Client.Stub(api([
+            ("/v1/Run/wiro/flux", RUN_OK),
+            ("/v1/Task/Detail", r#"{"result":true,"tasklist":[{"id":"7","status":"task_postprocess_end","pexit":"0","outputs":[{"url":"https://cdn1.wiro.ai/0.png"}]}]}"#),
+        ])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live
+    } {
+        std.sys.Env.Test.set("WIRO_API_KEY", "k")
+        assert execute(parse(["run", "wiro/flux", "-p", "hi"])?) == EXIT_OK
+        assert std.sys.Stdio.Capture.stdout_text()? == "https://cdn1.wiro.ai/0.png\n"
+    }
+}
+
+test "a bad call sends nothing" {
+    provide {
+        http.Client.Stub(api([])),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture, std.sys.Tty.Live
+    } {
+        // No key is set.
+        assert execute(parse(["run", "wiro/flux", "-p", "hi"])?) == EXIT_USAGE
+        std.sys.Env.Test.set("WIRO_API_KEY", "k")
+        assert execute(parse(["run", "flux", "-p", "hi"])?) == EXIT_USAGE
+        assert execute(parse(["run", "wiro/flux", "-i", "oops"])?) == EXIT_USAGE
+        assert http.ClientStubCtrl.request_count() == 0
+    }
+}

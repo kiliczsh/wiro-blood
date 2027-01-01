@@ -1,0 +1,42 @@
+[
+  {
+    "path": "/AgentConnector/Detail",
+    "effect": "read",
+    "summary": "One connector by its slug, in the same shape as a List row.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The connector's slug."
+      }
+    ]
+  },
+  {
+    "path": "/AgentConnector/List",
+    "effect": "read",
+    "summary": "Lists every available connector, in display order (sortorder, then title), at most 500 rows.",
+    "files": [],
+    "fields": [
+      {
+        "name": "search",
+        "kind": "text",
+        "required": false,
+        "doc": "Matches the slug, title or description, ignoring case."
+      },
+      {
+        "name": "category",
+        "kind": "text",
+        "required": false,
+        "doc": "One category."
+      },
+      {
+        "name": "summary",
+        "kind": "bool",
+        "required": false,
+        "doc": "true answers each row with only what a list of connectors shows."
+      }
+    ]
+  }
+]

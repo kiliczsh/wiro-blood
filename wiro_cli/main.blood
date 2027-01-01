@@ -1,0 +1,13 @@
+namespace wiro_cli
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let command = cli.try_parse_env_as<Command>("", "") catch { u => return cli.report(u) }
+        provide {
+            std.tasks.PoolTasks, http.DnsLookup, tls.awslc.Sys, tls.awslc.Live, http.Client.Live,
+            crypto.awslc.Sys, crypto.awslc.Live
+        } {
+            settle(try dispatch_live(command))
+        }
+    }
+}

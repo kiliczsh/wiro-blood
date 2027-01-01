@@ -1,0 +1,36 @@
+namespace wiro
+
+test "a chat streams its text and sends key and secret to the gateway" {
+    let events = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"Hel\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"lo\"},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"cost\":0.01}}\n\ndata: [DONE]\n\n"
+    provide { http.Client.Stub(sse("/v1/chat/completions", events)) } {
+        let seen = ""
+        let reply = Client.signed("key", "secret").chat_stream(prompt_input()) { piece => seen.push("$piece|") }?
+        assert seen == "Hel|lo|"
+        assert reply.text == "Hello" && reply.finish == "stop" && (reply.cost ?? "") == "0.01"
+        let r = http.ClientStubCtrl.requests()[0].clone()
+        assert r.url == "https://llm.wiro.ai/v1/chat/completions"
+        assert (r.headers.get("x-api-key") ?? "") == "key:secret"
+        assert sent_text(r).contains(r#""stream":true"#)
+    }
+    provide { http.Client.Stub(sse("/v1/chat/completions", "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\n")) } {
+        let r: Result<ChatReply, Error> = try Client.new("k").chat_stream(prompt_input()) { _p => () }
+        if r is .Err(e) { assert e is .Transport { .. } } else { assert false }
+    }
+}
+
+test "gateway refusals carry their message" {
+    provide { http.Client.Stub(replies("/v1/messages", 403, r#"{"type":"error","error":{"type":"permission_error","message":"not allowed"}}"#)) } {
+        let r: Result<std.json.Value, Error> = try Client.new("k").message(prompt_input())
+        if r is .Err(e) { assert e == Error.Api { status: 403, code: 0, message: "not allowed" } } else { assert false }
+        assert http.ClientStubCtrl.requests()[0].headers.contains("anthropic-version")
+    }
+}
+
+test "the gateway search is part of a valid query" {
+    provide { http.Client.Stub(http.ClientStubConfig { routes: [
+        http.StubRoute.text(.Get, http.StubMatch.Exact { path: "/v1/models" }, 200, r#"{"data":[]}"#),
+    ] }) } {
+        let _ = Client.anonymous().gateway_models("a b&c", 5)?
+        assert http.ClientStubCtrl.requests()[0].url == "https://llm.wiro.ai/v1/models?limit=5&search=a%20b%26c"
+    }
+}

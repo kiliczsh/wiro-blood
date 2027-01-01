@@ -1,0 +1,112 @@
+namespace wiro
+
+/// What a text model has written so far. Each one replaces the one before it.
+pub struct Snapshot {
+    pub answer: str,
+    pub thinking: str,
+}
+
+priv fn read_snapshot(v: std.json.Value) -> Snapshot {
+    let s = Snapshot { answer: "", thinking: "" }
+    for segment in members(v, "segments") {
+        let kind = text(segment, "type")
+        if kind == "answer" { s.answer.push(text(segment, "text")) }
+        if kind == "thinking" { s.thinking.push(text(segment, "text")) }
+    }
+    s
+}
+
+/// Streams wait as long as the server sends something, keep-alive comments included.
+const STREAM_TIMEOUT: http.ClientTimeout = http.ClientTimeout { headers_ms: 120_000, total_ms: 0, idle_ms: 120_000 }
+const STREAM_CHUNK: u64 = 65_536
+
+/// Sends `req` and hands each server-sent event to `on_event` until it returns `false` or the
+/// stream ends. An answer that is not a stream is returned instead.
+priv fn stream_events(req: http.ClientRequest, on_event: |http.SseEvent| -> bool fails E) -> Option<http.ClientResponse>
+    needs { http.Client } fails { Error, E } {
+    let opened = http.Client.open(req) catch { e => fail Error.Transport { message: e.describe() } }
+    let (status, headers, body) = http.OpenedResponse.into_parts(move opened)
+    defer http.BodyHandle.close_quiet(move body)
+    let is_stream = (headers.get("content-type") ?? "").starts_with("text/event-stream")
+    let whole = std.bytes.Bytes.new()
+    let parser = http.SseParser.new()
+    loop {
+        let chunk = http.Client.read_body(mut body, STREAM_CHUNK) catch {
+            e => fail Error.Transport { message: e.describe() }
+        }
+        if is_stream {
+            let at: u64 = 0
+            loop {
+                let next = http.SseParser.step(mut parser, chunk.data, mut at) catch {
+                    _ => fail Error.Decode { status, message: "the event stream is malformed" }
+                }
+                let .Some(event) = next else { break }
+                if !on_event(event)? { return .None }
+            }
+        } else {
+            whole.push_bytes(chunk.data)
+        }
+        if chunk.done { break }
+    }
+    if is_stream { return .None }
+    .Some(http.ClientResponse { status, headers, body: std.bytes.Bytes.into_vec(move whole) })
+}
+
+/// Runs a model and calls `on_output` with everything a text model has written so far, each time
+/// there is more. Returns the finished task. This spends money.
+///
+/// If the stream breaks after the task started, this follows the same task with
+/// [[wiro.Client.wait]]; it never runs the model twice.
+pub fn Client.run_stream(
+    c: Client,
+    model: ModelId,
+    input: std.json.Value,
+    wait: WaitOptions,
+    on_output: |Snapshot| -> () fails E,
+) -> Task needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error, E } {
+    if !input.is_object() { fail invalid("the input of a model must be a JSON object") }
+    let req = http.ClientRequest.post("${c.base_url}/Run/${model.to_text()}/sync?stream=true")
+        .with_json_body(input.encode())
+        .with_timeout(STREAM_TIMEOUT)
+    req = with_header(move req, "accept", "text/event-stream")?
+    let signed = authorize(c, move req)?
+    let id = ""
+    let finished: Option<Task> = .None
+    let outcome: Option<Error> = .None
+    let other = try {
+        stream_events(signed) { event =>
+            let data = std.json.Value.parse(event.data) ?? std.json.Value.Null
+            if id.is_empty() {
+                id = text(data, "taskid")
+                if id.is_empty() { id = text(data, "id") }
+            }
+            if event.event == "done" {
+                let tasks = members(data, "tasklist")
+                if tasks.len() > 0 { finished = .Some(read_task(tasks[0])) }
+                false
+            } else {
+                if event.event == "task_output" { on_output(read_snapshot(data))? }
+                true
+            }
+        }?
+    } catch {
+        Error.Transport { message } => { outcome = .Some(Error.Transport { message }); .None },
+        Error.Decode { status, message } => { outcome = .Some(Error.Decode { status, message }); .None },
+        _ => ?,
+    }
+    if finished is .Some(task) { return task.clone() }
+    if other is .Some(res) {
+        // A refusal, or the answer of a wait that outlasted the server's 40 minutes.
+        let body = std.json.Value.parse_bytes(res.body) catch {
+            _ => fail Error.Decode { status: res.status, message: "the body is not JSON" }
+        }
+        id = text(body, "taskid")
+        let tasks = members(body, "tasklist")
+        if tasks.len() > 0 { return read_task(tasks[0]) }
+        if id.is_empty() { fail refusal(res.status, body) }
+    }
+    if id.is_empty() {
+        fail outcome ?? Error.Transport { message: "the stream ended before the task started" }
+    }
+    c.wait(TaskRef.Id { id }, wait)?
+}

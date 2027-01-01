@@ -1,0 +1,87 @@
+[
+  {
+    "path": "/DataRetention/List",
+    "effect": "read",
+    "summary": "Returns the Data Retention rules of the call's workspace, the times the dashboard offers, and how the call itself counts.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/DataRetention/Preview",
+    "effect": "read",
+    "summary": "Shows what /DataRetention/Set would do, and changes nothing.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "keepseconds",
+        "kind": "int",
+        "required": true,
+        "doc": "How long the content is kept after a run ends."
+      },
+      {
+        "name": "earlier",
+        "kind": "bool",
+        "required": false,
+        "doc": "true uses the rule for earlier runs too."
+      }
+    ]
+  },
+  {
+    "path": "/DataRetention/Remove",
+    "effect": "control",
+    "summary": "Removes a rule from the call's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "The rule's guid from /DataRetention/List."
+      }
+    ]
+  },
+  {
+    "path": "/DataRetention/Set",
+    "effect": "control",
+    "summary": "Adds a rule to the call's workspace, or replaces the rule with the same scope and target.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "keepseconds",
+        "kind": "int",
+        "required": true,
+        "doc": "How long the content is kept after a run ends."
+      },
+      {
+        "name": "earlier",
+        "kind": "bool",
+        "required": false,
+        "doc": "true uses the rule for earlier runs too."
+      }
+    ]
+  }
+]

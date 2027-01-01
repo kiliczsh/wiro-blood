@@ -1,0 +1,25 @@
+namespace wiro
+
+test "a form is well formed" {
+    let clash: Vec<Upload> = [Upload { field: "f", name: "n", data: std.bytes.of_str("x----wiro-blood-0y") }]
+    assert boundary_for(clash) == "----wiro-blood-1"
+    let files: Vec<Upload> = [Upload { field: "img", name: "a\"\r\nb.png", data: std.bytes.of_str("DATA") }]
+    let fields = std.json.Value.parse(r#"{"prompt":"hi","n":3,"img":["https://x/1.png"],"tags":["a"]}"#)?
+    let form = std.text.from_utf8_lossy(form_body("B", fields, files))
+    let part = "--B\r\nContent-Disposition: form-data; name="
+    assert form == "${part}\"prompt\"\r\n\r\nhi\r\n${part}\"n\"\r\n\r\n3\r\n${part}\"img\"\r\n\r\nhttps://x/1.png\r\n${part}\"tags\"\r\n\r\n[\"a\"]\r\n${part}\"img\"; filename=\"a%22%0D%0Ab.png\"\r\nContent-Type: image/png\r\n\r\nDATA\r\n--B--\r\n"
+}
+
+test "upload reads a file and returns its URL" {
+    provide { std.sys.MemFs, http.Client.Stub(replies("/v1/File/Upload", 200, r#"{"result":true,"list":[{"id":"f","name":"a.txt","url":"https://cdn1.wiro.ai/a.txt"}]}"#)), crypto.Unaudited, std.sys.Clock.Test } {
+        std.sys.Fs.write("a.txt", std.bytes.of_str("hello"))?
+        let f = Client.new("k").upload("a.txt")?
+        assert f.url == "https://cdn1.wiro.ai/a.txt"
+        let r = http.ClientStubCtrl.requests()[0]
+        assert (r.headers.get("content-type") ?? "") == "multipart/form-data; boundary=----wiro-blood-0"
+        assert r.headers.get_all("content-type").len() == 1
+        assert sent_text(r).contains("filename=\"a.txt\"")
+        let missing: Result<File, Error> = try Client.new("k").upload("nope.txt")
+        assert missing is .Err(_)
+    }
+}

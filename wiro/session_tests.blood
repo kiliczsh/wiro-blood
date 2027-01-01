@@ -1,0 +1,26 @@
+namespace wiro
+
+fn event_of(text: str) -> Event { read_event(std.json.Value.parse(text) ?? std.json.Value.Null) }
+
+test "socket events are read" {
+    assert event_of(r#"{"type":"task_stream_ready"}"#) is .Ready
+    if event_of(r#"{"type":"task_output","message":"TRANSCRIPT_AI:Hi"}"#) is .Said { by_user, text } {
+        assert !by_user && text == "Hi"
+    } else { assert false }
+    if event_of(r#"{"type":"task_output","message":"TRANSCRIPT_USER_INTERIM: so"}"#) is .Interim { text } { assert text == "so" } else { assert false }
+    if event_of(r#"{"type":"task_output","message":"ERROR:Text is empty"}"#) is .Failed { message } { assert message == "Text is empty" } else { assert false }
+    if event_of(r#"{"type":"task_output","message":{"percentage":"60"}}"#) is .Progress { text } { assert text == "60%" } else { assert false }
+    if event_of(r#"{"type":"task_output","message":{"segments":[{"type":"answer","text":"x"}]}}"#) is .Output { snapshot } { assert snapshot.answer == "x" } else { assert false }
+    if event_of(r#"{"type":"task_postprocess_end","success":true,"message":[{"url":"u"}]}"#) is .Done { success, outputs } {
+        assert success && outputs[0].url == "u"
+    } else { assert false }
+    assert event_of(r#"{"type":"task_error","message":""}"#) is .Step { .. }
+}
+
+test "binary frames are laid out as documented" {
+    let frame: Vec<u8> = [0x35, 0x7C, 0x7C, 9]
+    assert frame_audio(frame) == [0x7Cu8, 9]
+    assert audio_frame("t", [1, 2]) == [0x74u8, 0x7C, 1, 2]
+    assert music_frame("t", 1, [7, 8]) == [0x74u8, 0x7C, 1, 0, 0, 0, 2, 7, 8]
+    assert control_message("task_info", "t") == r#"{"type":"task_info","tasktoken":"t"}"#
+}

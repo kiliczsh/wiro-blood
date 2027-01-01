@@ -1,0 +1,71 @@
+namespace wiro_gen
+
+fn sdk_type(k: Kind) -> str {
+    match k {
+        .Text => "str",
+        .Texts => "Vec<str>",
+        .Bool => "bool",
+        .Int => "i64",
+        .Float => "f64",
+        .Json => "std.json.Value",
+    }
+}
+
+fn put_name(k: Kind) -> str {
+    match k {
+        .Text => "put_text",
+        .Texts => "put_texts",
+        .Bool => "put_bool",
+        .Int => "put_int",
+        .Float => "put_float",
+        .Json => "put_json",
+    }
+}
+
+/// The request struct of an endpoint and its `send`.
+fn sdk_request(e: Endpoint) -> str {
+    let name = e.type_name()
+    let out = doc("`POST ${e.path}`. ${e.summary}", "")
+    out.push(doc(e.effect.warning(), ""))
+    if e.is_copy() { out.push("@derive(Copy)\n") }
+    out.push("pub struct $name {\n")
+    for f in e.fields {
+        let kind = sdk_type(f.kind)
+        if !f.required { kind = if f.kind == Kind.Texts { "$kind = []" } else { "Option<$kind> = .None" } }
+        out.push(doc(f.doc, "    "))
+        out.push("    pub ${ident(f.name)}: $kind,\n")
+    }
+    if e.has_files() {
+        out.push("    /// Files for the `${e.file_field}` field.\n    pub files: Vec<wiro.Upload>,\n")
+    }
+    out.push("}\n\n")
+
+    let receiver = if e.fields.len() > 0 || e.has_files() { "r" } else { "_r" }
+    out.push("pub fn $name.send($receiver: $name, c: wiro.Client) -> std.json.Value\n")
+    out.push("    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { wiro.Error } {\n")
+    out.push("    let b = std.json.object()\n")
+    for f in e.fields {
+        let get = "r.${ident(f.name)}"
+        let put = "wiro.${put_name(f.kind)}(mut b, \"${f.name}\", "
+        if f.required {
+            out.push("    $put$get)\n")
+        } else if f.kind == Kind.Texts {
+            out.push("    if $get.len() > 0 { $put$get) }\n")
+        } else {
+            out.push("    if $get is .Some(v) { ${put}v) }\n")
+        }
+    }
+    let body = "std.json.ObjectBuilder.finish(move b)"
+    if !e.has_files() {
+        out.push("    c.post(\"${e.path}\", $body)?\n")
+    } else if e.path.ends_with("/Send") {
+        // This one takes plain JSON too, and a form only when there are files.
+        out.push("    let body = $body\n")
+        out.push("    if r.files.len() == 0 { return c.post(\"${e.path}\", body)? }\n")
+        out.push("    c.post_form(\"${e.path}\", body, r.files)?\n")
+    } else {
+        out.push("    c.post_form(\"${e.path}\", $body, r.files)?\n")
+    }
+    out.push("}\n")
+    out
+}

@@ -1,0 +1,100 @@
+namespace wiro
+
+/// What a project's Key Access lets its API key do.
+@derive(Copy, std.Eq)
+pub enum Access {
+    Full,
+    /// Runs models and follows its own tasks, but changes no limits, rules or keys.
+    Run,
+    /// Reads the catalog, its own tasks and the balance. Runs nothing.
+    Read,
+}
+
+pub fn Access.can_run(a: Access) -> bool { a != Access.Read }
+
+/// A spend limit of the workspace.
+pub struct Limit {
+    /// What it caps: `account` (everything), `project` (one API key), `surface`, `member`,
+    /// `group` or `agent`.
+    pub scope: str,
+    /// Which key, surface, member, group or agent. Empty for `account`.
+    pub label: str,
+    /// Whether it caps the very key that asked.
+    pub is_this_key: bool,
+    /// `month` or `day`.
+    pub period: str,
+    pub amount_usd: f64,
+    /// Spent in the current period.
+    pub spent_usd: f64,
+}
+
+pub struct KeyInfo {
+    pub access: Access,
+    /// `.None` for a Read Access key, which may not see them.
+    pub limits: Option<Vec<Limit>>,
+}
+
+priv fn usd(v: std.json.Value, key: str) -> f64 { std.num.parse_f64(text(v, key)) ?? 0.0 }
+
+priv fn read_key_info(res: std.json.Value) -> KeyInfo fails { Error } {
+    let level = ""
+    let project = ""
+    if res.get_view("caller") is .Some(caller) {
+        level = text(caller, "keyaccess")
+        project = text(caller, "projectid")
+    }
+    let access = if level == "full" { Access.Full } else if level == "run" { Access.Run } else if level == "read" {
+        Access.Read
+    } else {
+        fail Error.Decode { status: 200, message: "unknown key access '$level'" }
+    }
+    let limits: Vec<Limit> = []
+    for l in members(res, "limits") {
+        let scope = text(l, "scope")
+        let target = text(l, "target")
+        limits.push(Limit {
+            is_this_key: scope == "project" && !project.is_empty() && target == project,
+            scope,
+            label: opt_text(l, "targetlabel") ?? target,
+            period: text(l, "period"),
+            amount_usd: usd(l, "amountusd"),
+            spent_usd: usd(l, "spentusd"),
+        })
+    }
+    KeyInfo { access, limits: .Some(limits) }
+}
+
+/// Reads the Key Access of the key and the spend limits of its workspace. This is free.
+pub fn Client.key_info(c: Client) -> KeyInfo
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let outcome: Result<std.json.Value, Error> =
+        try c.post("/SpendLimit/List", std.json.ObjectBuilder.finish(std.json.object()))
+    match move outcome {
+        .Ok(res) => read_key_info(res)?,
+        .Err(e) => {
+            // Spend limits are closed to Read Access keys, and the refusal names the level.
+            if e is .Api { status, message, .. } {
+                if status == 403 && message.contains("has Read access") {
+                    return KeyInfo { access: Access.Read, limits: .None }
+                }
+            }
+            fail e
+        },
+    }
+}
+
+/// The balance in USD of the wallet that pays for the key's runs, coupons and store revenue
+/// included. This is free.
+pub fn Client.balance(c: Client) -> f64
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let res = c.post("/Wallet/List", std.json.ObjectBuilder.finish(std.json.object()))?
+    let total: f64 = 0.0
+    for w in members(res, "wallet") {
+        if text(w, "symbol") == "USD" {
+            for key in ["amount", "giftedamount", "storeamount"] {
+                total = total + usd(w, key)
+            }
+        }
+    }
+    total
+}

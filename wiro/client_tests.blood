@@ -1,0 +1,54 @@
+namespace wiro
+
+test "signature matches openssl" {
+    provide { crypto.Unaudited } {
+        // printf 'secret1700000000' | openssl dgst -sha256 -hmac key
+        assert signature("key", "secret", "1700000000")? == "c7f0146b2281ff7a65ce35770f3b7ced1aaeb6ab6f16924c6fcb3d690a688018"
+    }
+}
+
+test "a signed run sends its headers and never the secret" {
+    provide { http.Client.Stub(replies("/v1/Run/wiro/flux", 200, r#"{"result":true,"errors":[],"taskid":7,"socketaccesstoken":"tok"}"#)), crypto.Unaudited, std.sys.Clock.Test } {
+        std.sys.Clock.Test.advance(std.time.seconds(5))
+        let run = Client.signed("key", "s3cret").with_code("ACME").run(ModelId.parse("wiro/flux")?, prompt_input())?
+        assert run.id == "7"
+        assert run.token == "tok"
+        let reqs = http.ClientStubCtrl.requests()
+        assert reqs.len() == 1
+        let r = reqs[0]
+        assert sent_text(r) == r#"{"prompt":"hi"}"#
+        assert (r.headers.get("x-api-key") ?? "") == "key"
+        assert (r.headers.get("x-wiro-code") ?? "") == "ACME"
+        assert (r.headers.get("x-nonce") ?? "") == "5000"
+        assert (r.headers.get("x-signature") ?? "") == signature("key", "s3cret", "5000")?
+        for h in r.headers.entries() {
+            assert !std.text.from_utf8_lossy(h.value).contains("s3cret")
+        }
+    }
+}
+
+test "a key-only client sends no signature and an anonymous one no key" {
+    provide { http.Client.Stub(replies("/v1/Tool/List", 200, r#"{"result":true,"total":0,"tool":[]}"#)), crypto.Unaudited, std.sys.Clock.Test } {
+        let _ = Client.new("key").models(ModelQuery {})?
+        let _ = Client.anonymous().models(ModelQuery {})?
+        let reqs = http.ClientStubCtrl.requests()
+        assert (reqs[0].headers.get("x-api-key") ?? "") == "key"
+        assert !reqs[0].headers.contains("x-signature")
+        assert !reqs[1].headers.contains("x-api-key")
+    }
+}
+
+test "a refusal with HTTP 200 is an error" {
+    provide { http.Client.Stub(replies("/v1/Run/wiro/flux", 200, r#"{"result":false,"errors":[{"code":97,"message":"Insufficient balance"}]}"#)), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Run, Error> = try Client.new("k").run(ModelId.parse("wiro/flux")?, prompt_input())
+        assert r is .Err(_)
+        if r is .Err(e) { assert e == Error.Api { status: 200, code: CODE_BALANCE, message: "Insufficient balance" } }
+    }
+}
+
+test "an answer that is not JSON is a decode error" {
+    provide { http.Client.Stub(replies("/v1/Task/Detail", 502, "<html>")), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Task, Error> = try Client.new("k").task(TaskRef.parse("7"))
+        if r is .Err(e) { assert e is .Decode { .. } } else { assert false }
+    }
+}

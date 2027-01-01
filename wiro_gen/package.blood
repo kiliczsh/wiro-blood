@@ -1,0 +1,6 @@
+Package {
+    name: "wiro_gen"
+    version: "0.1.0"
+    entry: "wiro_gen.main"
+    caps: [.Env, .Fs, .Stdio]
+}

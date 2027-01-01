@@ -1,0 +1,52 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct RunArgs {
+    /// The model, as owner/model
+    @cli.Command(positional: true)
+    model: str
+    /// The prompt; short for -i prompt=TEXT
+    @cli.Command(short: "p")
+    prompt: Option<str>
+    /// An input: KEY=TEXT, or KEY:=JSON for a number, boolean or list; repeatable
+    @cli.Command(short: "i", value_name: "KEY=VALUE")
+    input: Vec<str>
+    /// A local file for an input; repeatable
+    @cli.Command(short: "f", value_name: "KEY=PATH")
+    file: Vec<str>
+    /// Print a text model's answer while it is written
+    @cli.Command(short: "s", conflicts: "file no_wait json")
+    stream: bool
+    /// Print the task id and do not wait for the result
+    no_wait: bool
+    /// Seconds to wait for the result; the task goes on after that
+    timeout: u64 = 600
+    /// Print the task as JSON
+    json: bool
+}
+
+fn run(a: RunArgs) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let id = wiro.ModelId.parse(a.model)?
+    let input = build_input(a.prompt, a.input)?
+    let files = read_files(a.file)?
+    let c = connect(true)?
+    let wait = wiro.WaitOptions { timeout_s: a.timeout }
+    if a.stream {
+        let printed = ""
+        let t = c.run_stream(id, input, wait) { s => print_growth(mut printed, s.answer)? }?
+        if printed.is_empty() { return show_task(t, false)? }
+        print_growth(mut printed, if t.output_text.starts_with(printed) { t.output_text.clone() } else { printed.clone() })?
+        write("\n")?
+        return show_state(t)
+    }
+    let started = if files.len() == 0 { c.run(id, input)? } else { c.run_with_files(id, input, files)? }
+    if a.no_wait {
+        say(started.id)?
+        return EXIT_OK
+    }
+    std.sys.Stdio.eprintln("task ${started.id} started; stop it with: wiro kill ${started.id}")
+    let t = c.wait(wiro.TaskRef.Id { id: started.id.clone() }, wait)?
+    show_task(t, a.json)?
+}

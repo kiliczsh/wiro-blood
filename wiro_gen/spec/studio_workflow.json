@@ -1,0 +1,258 @@
+[
+  {
+    "path": "/StudioWorkflow/Message/Cancel",
+    "effect": "write",
+    "summary": "Stops a turn that is queued or running (messageguid or agenttoken, and sessionkey).",
+    "files": [],
+    "fields": [
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": false,
+        "doc": ""
+      },
+      {
+        "name": "agenttoken",
+        "kind": "text",
+        "required": false,
+        "doc": ""
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session. Defaults to \"default\"."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/ClearSession",
+    "effect": "delete",
+    "summary": "Deletes the session's messages and starts the agent's memory of it fresh.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/DeleteSession",
+    "effect": "delete",
+    "summary": "Deletes a session.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session. Defaults to \"default\"."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/Detail",
+    "effect": "read",
+    "summary": "Returns one message and its reply.",
+    "files": [],
+    "fields": [
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The message id."
+      },
+      {
+        "name": "agenttoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The turn token."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The message's session."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/History",
+    "effect": "read",
+    "summary": "Returns the messages of one session, newest first.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session. Defaults to \"default\"."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Default 50, maximum 200."
+      },
+      {
+        "name": "before",
+        "kind": "text",
+        "required": false,
+        "doc": "Messages before this one."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/RenameSession",
+    "effect": "write",
+    "summary": "Sets a session's display name.",
+    "files": [],
+    "fields": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "Up to 40 characters."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session. Defaults to \"default\"."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/Send",
+    "effect": "spend",
+    "summary": "Sends a message to the Workflow Agent and returns at once with the turn's messageguid and agenttoken.",
+    "files": [],
+    "fields": [
+      {
+        "name": "message",
+        "kind": "text",
+        "required": true,
+        "doc": "The brief, at most 16 KB (UTF-8)."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      },
+      {
+        "name": "model",
+        "kind": "text",
+        "required": false,
+        "doc": "The chat model for this turn."
+      },
+      {
+        "name": "workflowContext",
+        "kind": "json",
+        "required": false,
+        "doc": "A workflow for the agent to edit, at most 40 KB of JSON."
+      },
+      {
+        "name": "piiprotection",
+        "kind": "text",
+        "required": false,
+        "doc": "off, ai, client or live."
+      },
+      {
+        "name": "piimap",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the ai level."
+      },
+      {
+        "name": "piinew",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the client and live levels."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/SendForm",
+    "effect": "spend",
+    "summary": "The same as Send, as multipart/form-data, to attach files such as a sample image or a brief as a PDF.",
+    "files": [
+      "attachments"
+    ],
+    "fields": [
+      {
+        "name": "message",
+        "kind": "text",
+        "required": false,
+        "doc": "The brief, at most 16 KB."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "The session."
+      },
+      {
+        "name": "model",
+        "kind": "text",
+        "required": false,
+        "doc": "As in Send."
+      },
+      {
+        "name": "workflowContext",
+        "kind": "text",
+        "required": false,
+        "doc": "The same object as in Send, as a JSON string."
+      },
+      {
+        "name": "piiprotection",
+        "kind": "text",
+        "required": false,
+        "doc": "off, ai, client or live."
+      },
+      {
+        "name": "piimap",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the ai level."
+      },
+      {
+        "name": "piinew",
+        "kind": "json",
+        "required": false,
+        "doc": "Placeholders already in the text, at the client and live levels."
+      }
+    ]
+  },
+  {
+    "path": "/StudioWorkflow/Message/Sessions",
+    "effect": "read",
+    "summary": "Lists the sessions of the key's project, most recent first, each with sessionkey, messagecount, updatedat, lastmessage and an optional name.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/StudioWorkflow/Status",
+    "effect": "read",
+    "summary": "Returns the wallet check, the chat models the agent can use and the project it works on, after settling your pending Workflow Agent charges.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/StudioWorkflow/Transactions",
+    "effect": "read",
+    "summary": "Lists your Workflow Agent charges in the key's workspace, newest first (limit, default 50, maximum 200).",
+    "files": [],
+    "fields": [
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Default 50, maximum 200."
+      }
+    ]
+  }
+]

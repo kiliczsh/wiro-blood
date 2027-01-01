@@ -1,0 +1,94 @@
+namespace wiro_cli
+
+@derive(Copy, cli.Value)
+enum OnOff { True, False }
+
+fn OnOff.is_on(x: OnOff) -> bool { x is .True }
+
+fn opt_on(x: Option<OnOff>) -> Option<bool> {
+    match x {
+        .Some(v) => .Some(v.is_on()),
+        .None => .None,
+    }
+}
+
+/// Refuses an action with consequences until the user says `--yes`.
+fn confirm(yes: bool, why: str) fails { wiro.Error } {
+    if !yes { fail wiro.Error.Invalid { message: "$why Add --yes to go ahead; nothing was sent" } }
+}
+
+/// Builds the JSON object of a run from `--prompt` and `--input`.
+fn build_input(prompt: Option<str>, inputs: Vec<str>) -> std.json.Value fails { wiro.Error } {
+    let seen: Vec<str> = []
+    let out = std.json.object()
+    if prompt is .Some(p) {
+        wiro.put_text(mut out, "prompt", p)
+        seen.push("prompt")
+    }
+    for item in inputs {
+        let at = item.find("=") catch {
+            _ => fail wiro.Error.Invalid { message: "'$item' is not an input; write KEY=TEXT or KEY:=JSON" }
+        }
+        let is_json = at > 0 && item.byte(at - 1) == ':'
+        let key = if is_json { item[..at - 1].clone() } else { item[..at].clone() }
+        let value = item[at + 1..].clone()
+        if key.is_empty() {
+            fail wiro.Error.Invalid { message: "'$item' has no input name; write KEY=TEXT or KEY:=JSON" }
+        }
+        for s in seen {
+            if s == key { fail wiro.Error.Invalid { message: "the input $key is given twice" } }
+        }
+        if is_json {
+            let parsed = std.json.Value.parse(value) catch {
+                _ => fail wiro.Error.Invalid { message: "the value of $key is not JSON" }
+            }
+            out.push(key, parsed)
+        } else {
+            wiro.put_text(mut out, key, value)
+        }
+        seen.push(key)
+    }
+    std.json.ObjectBuilder.finish(move out)
+}
+
+/// Reads an argument that is JSON, or `@FILE` with JSON in it, which keeps secrets out of the
+/// shell history.
+fn json_arg(name: str, value: str) -> std.json.Value needs { std.sys.Fs } fails { wiro.Error } {
+    let source = value.clone()
+    if value.starts_with("@") {
+        let path = value[1..].clone()
+        source = std.sys.Fs.read_text(path) catch { _ => fail wiro.Error.Invalid { message: "cannot read $path" } }
+    }
+    std.json.Value.parse(source) catch {
+        // The value may hold a secret, so it is not repeated.
+        _ => fail wiro.Error.Invalid { message: "$name is not JSON" }
+    }
+}
+
+fn opt_json_arg(name: str, value: Option<str>) -> Option<std.json.Value> needs { std.sys.Fs } fails { wiro.Error } {
+    match value {
+        .Some(v) => .Some(json_arg(name, v)?),
+        .None => .None,
+    }
+}
+
+fn read_files(specs: Vec<str>) -> Vec<wiro.Upload> needs { std.sys.Fs } fails { wiro.Error } {
+    let out: Vec<wiro.Upload> = []
+    for spec in specs {
+        let at = spec.find("=") catch {
+            _ => fail wiro.Error.Invalid { message: "'$spec' is not a file input; write KEY=PATH" }
+        }
+        out.push(wiro.Upload.read(spec[..at].clone(), spec[at + 1..].clone())?)
+    }
+    out
+}
+
+fn read_upload(field: str, path: str) -> Vec<wiro.Upload> needs { std.sys.Fs } fails { wiro.Error } {
+    [wiro.Upload.read(field, path)?]
+}
+
+fn read_uploads(field: str, paths: Vec<str>) -> Vec<wiro.Upload> needs { std.sys.Fs } fails { wiro.Error } {
+    let out: Vec<wiro.Upload> = []
+    for p in paths { out.push(wiro.Upload.read(field, p)?) }
+    out
+}

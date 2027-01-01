@@ -1,0 +1,123 @@
+namespace wiro
+
+/// A model's address on Wiro, written `owner/model`, such as `google/nano-banana`.
+@derive(std.Eq)
+pub struct ModelId { pub owner: str, pub name: str }
+
+priv fn is_slug(s: str) -> bool {
+    if s.is_empty() || s == "." || s == ".." { return false }
+    for b in std.bytes.of_str(s) {
+        let ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+            || b == '-' || b == '_' || b == '.'
+        if !ok { return false }
+    }
+    true
+}
+
+pub fn ModelId.parse(s: str) -> ModelId fails { Error } {
+    let parts = s.split("/")
+    if parts.len() != 2 || !is_slug(parts[0]) || !is_slug(parts[1]) {
+        fail invalid("'$s' is not a model name; write it as owner/model, such as google/nano-banana")
+    }
+    ModelId { owner: parts[0].clone(), name: parts[1].clone() }
+}
+
+pub fn ModelId.to_text(m: ModelId) -> str { "${m.owner}/${m.name}" }
+
+pub struct Model {
+    /// The `owner/model` name that [[wiro.ModelId.parse]] reads.
+    pub slug: str,
+    pub title: str,
+    pub description: str,
+    pub categories: Vec<str>,
+    pub params: Vec<Param>,
+    /// The whole entry as Wiro sent it.
+    pub raw: std.json.Value,
+}
+
+/// One input of a model.
+pub struct Param {
+    pub id: str,
+    /// Wiro's input type, such as `textarea`, `select`, `float` or `combinefileinput`.
+    pub kind: str,
+    pub label: str,
+    pub note: str,
+    pub required: bool,
+    pub advanced: bool,
+    pub default_value: str,
+    /// The accepted values of a `select`.
+    pub options: Vec<str>,
+}
+
+pub struct ModelPage { pub total: i64, pub models: Vec<Model> }
+
+pub struct ModelQuery {
+    pub search: str = "",
+    pub owner: str = "",
+    pub categories: Vec<str> = [],
+    pub start: u64 = 0,
+    pub limit: u64 = 20,
+}
+
+priv fn read_param(v: std.json.Value) -> Param {
+    let options: Vec<str> = []
+    for o in members(v, "options") { options.push(text(o, "value")) }
+    Param {
+        id: text(v, "id"),
+        kind: text(v, "type"),
+        label: text(v, "label"),
+        note: text(v, "note"),
+        required: truthy(v, "required"),
+        advanced: truthy(v, "advanced"),
+        default_value: text(v, "defaultvalue"),
+        options,
+    }
+}
+
+priv fn read_model(v: std.json.Value) -> Model {
+    let params: Vec<Param> = []
+    for group in members(v, "parameters") {
+        for item in members(group, "items") { params.push(read_param(item)) }
+    }
+    Model {
+        slug: "${text(v, "cleanslugowner")}/${text(v, "cleanslugproject")}",
+        title: text(v, "title"),
+        description: text(v, "description"),
+        categories: texts(v, "categories"),
+        params,
+        raw: v.clone(),
+    }
+}
+
+/// Searches the model catalog. Listed models come without `params`. Needs no credentials.
+pub fn Client.models(c: Client, q: ModelQuery) -> ModelPage
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let body = std.json.object()
+    put_text(mut body, "start", "${q.start}")
+    put_text(mut body, "limit", "${q.limit}")
+    if !q.search.is_empty() { put_text(mut body, "search", q.search) }
+    if !q.owner.is_empty() { put_text(mut body, "slugowner", q.owner) }
+    if q.categories.len() > 0 {
+        let items = std.buf.new<std.json.Value>()
+        for cat in q.categories { items.push(json_str(cat)) }
+        body.push("categories", std.json.Value.List { items })
+    }
+    body.push("hideworkflows", std.json.Value.Bool { value: true })
+    body.push("summary", std.json.Value.Bool { value: true })
+    let res = c.post("/Tool/List", std.json.ObjectBuilder.finish(move body))?
+    let models: Vec<Model> = []
+    for v in members(res, "tool") { models.push(read_model(v)) }
+    ModelPage { total: number(res, "total"), models }
+}
+
+/// Reads one model with its inputs. Needs no credentials.
+pub fn Client.model(c: Client, id: ModelId) -> Model
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let body = std.json.object()
+    put_text(mut body, "slugowner", id.owner)
+    put_text(mut body, "slugproject", id.name)
+    let res = c.post("/Tool/Detail", std.json.ObjectBuilder.finish(move body))?
+    let found = members(res, "tool")
+    if found.len() == 0 { fail invalid("there is no model ${id.to_text()}") }
+    read_model(found[0])
+}

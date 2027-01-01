@@ -1,0 +1,11 @@
+namespace wiro_cli
+
+test "project keys in answers are hidden" {
+    provide { std.sys.Tty.Live } {
+        let (_, out, _) = says(
+            ["api", "project", "list"],
+            [("/v1/Project/List", r#"{"result":true,"project":[{"name":"p","apikey":"abcdefghijklmnop","apisecret":"qrstuvwxyz0123456789"}]}"#)],
+        )
+        assert out.contains("****mnop") && !out.contains("abcdefgh") && !out.contains("qrstuvwxyz")
+    }
+}

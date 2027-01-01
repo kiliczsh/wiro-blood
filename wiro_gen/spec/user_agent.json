@@ -1,0 +1,1554 @@
+[
+  {
+    "path": "/UserAgent/CancelSubscription",
+    "effect": "control",
+    "summary": "Schedules the subscription to end at the current billing period's expiry (a cancel-at-period-end pattern).",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorAccounts",
+    "effect": "read",
+    "summary": "Lists each picker's candidates now, from the vendor, with the connection's own credentials (a sign-in due for a refresh is refreshed first), and the current selection.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "A connected connector."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorConnect",
+    "effect": "write",
+    "summary": "/UserAgent/ConnectorConnect.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The connector."
+      },
+      {
+        "name": "values",
+        "kind": "json",
+        "required": false,
+        "doc": "{ <field name>."
+      },
+      {
+        "name": "mode",
+        "kind": "text",
+        "required": false,
+        "doc": "provider-oauth rows only."
+      },
+      {
+        "name": "redirecturl",
+        "kind": "text",
+        "required": false,
+        "doc": "Sign-ins only."
+      },
+      {
+        "name": "accounts",
+        "kind": "json",
+        "required": false,
+        "doc": "A first account selection for a connector with account pickers, { <picker key>."
+      },
+      {
+        "name": "wiroprojectguid",
+        "kind": "text",
+        "required": false,
+        "doc": "Wiro AI Models (wiro) only."
+      },
+      {
+        "name": "region",
+        "kind": "text",
+        "required": false,
+        "doc": "A connector with regions only."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorDisconnect",
+    "effect": "delete",
+    "summary": "Deletes the connection.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The connector."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorList",
+    "effect": "read",
+    "summary": "Every connection of one agent, including sign-ins under way and ones that need attention.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorPermissions",
+    "effect": "read",
+    "summary": "What one connection may do without asking, per category and per tool, in both columns.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The connector."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorSetAccounts",
+    "effect": "control",
+    "summary": "Saves the accounts the connection may act on.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "A connected connector."
+      },
+      {
+        "name": "accounts",
+        "kind": "json",
+        "required": true,
+        "doc": "{ <picker key>."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ConnectorSetPermissions",
+    "effect": "control",
+    "summary": "Changes what one connection may do without asking.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The connector."
+      },
+      {
+        "name": "reset",
+        "kind": "bool",
+        "required": false,
+        "doc": "true."
+      },
+      {
+        "name": "categories",
+        "kind": "json",
+        "required": false,
+        "doc": "{ <category>."
+      },
+      {
+        "name": "tools",
+        "kind": "json",
+        "required": false,
+        "doc": "{ <tool name>."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Cover",
+    "effect": "write",
+    "summary": "Uploads a new cover image for the agent instance via multipart.",
+    "files": [
+      "image"
+    ],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CreateSubscriptionCheckout",
+    "effect": "spend",
+    "summary": "Subscribes a useragent that doesn't yet have an active subscription.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "useprepaid",
+        "kind": "bool",
+        "required": true,
+        "doc": "Must be true."
+      },
+      {
+        "name": "tier",
+        "kind": "text",
+        "required": false,
+        "doc": "\"starter\", \"pro\" or \"max\"."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CredentialFieldHistory",
+    "effect": "read",
+    "summary": "Returns the earlier values of one credential's fields, newest first (up to 500).",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "credentialkey",
+        "kind": "text",
+        "required": true,
+        "doc": "Credential key (e.g."
+      },
+      {
+        "name": "startdate",
+        "kind": "int",
+        "required": false,
+        "doc": "UTC epoch seconds."
+      },
+      {
+        "name": "enddate",
+        "kind": "int",
+        "required": false,
+        "doc": "UTC epoch seconds."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CredentialFileUpload",
+    "effect": "write",
+    "summary": "Multipart-upload sibling of CredentialUpsert for credential fields whose registry schema declares type.",
+    "files": [
+      "file"
+    ],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      },
+      {
+        "name": "credentialkey",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      },
+      {
+        "name": "fieldname",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CredentialProjectBind",
+    "effect": "write",
+    "summary": "Connects the agent's Wiro project (the wiro key under credentials) to one of your Wiro projects.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "projectid",
+        "kind": "text",
+        "required": false,
+        "doc": "The project's id from POST /Project/List."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CredentialUpsert",
+    "effect": "write",
+    "summary": "Writes one or more credential fields for one or multiple providers in a single call.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "fields",
+        "kind": "json",
+        "required": true,
+        "doc": "One or more field rows."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CustomSkillAlternatives",
+    "effect": "read",
+    "summary": "Returns a list of alternative starter templates that the panel's custom-skill picker can offer for a given skillkey.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid (membership check only."
+      },
+      {
+        "name": "skillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The skill the user is looking to swap, usually a cs-* strategy or a cs-cron-* cron currently on the useragent."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CustomSkillDelete",
+    "effect": "delete",
+    "summary": "Removes a user-created custom skill.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "skillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The skill key to remove."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CustomSkillHistory",
+    "effect": "read",
+    "summary": "Returns the version history for one custom skill on a useragent.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "skillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "Canonical skill key (e.g."
+      },
+      {
+        "name": "startdate",
+        "kind": "int",
+        "required": false,
+        "doc": "UTC epoch seconds."
+      },
+      {
+        "name": "enddate",
+        "kind": "int",
+        "required": false,
+        "doc": "UTC epoch seconds."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CustomSkillRename",
+    "effect": "write",
+    "summary": "Renames a user-created custom skill, optionally updating its description in the same atomic write.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "oldskillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The skill's current canonical key (e.g."
+      },
+      {
+        "name": "newskillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The new skill key."
+      },
+      {
+        "name": "description",
+        "kind": "text",
+        "required": false,
+        "doc": "New description."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CustomSkillRevert",
+    "effect": "delete",
+    "summary": "Reverts a custom skill to either (a) the agent template's preset default or (b) a specific historical version.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "skillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "Canonical skill key."
+      },
+      {
+        "name": "source",
+        "kind": "text",
+        "required": true,
+        "doc": "\"preset\" (reset to template default) or \"history\" (jump to a versionguid)."
+      },
+      {
+        "name": "versionguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The entries[].guid from CustomSkillHistory."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/CustomSkillUpsert",
+    "effect": "write",
+    "summary": "Writes a single custom skill.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "skillkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The skill key."
+      },
+      {
+        "name": "value",
+        "kind": "text",
+        "required": false,
+        "doc": "Strategy body / scheduled task prompt text."
+      },
+      {
+        "name": "interval",
+        "kind": "text",
+        "required": false,
+        "doc": "Cron expression (e.g."
+      },
+      {
+        "name": "enabled",
+        "kind": "bool",
+        "required": false,
+        "doc": "Turn the skill on or off."
+      },
+      {
+        "name": "description",
+        "kind": "text",
+        "required": false,
+        "doc": "Only persisted for user-created skills (preset descriptions are template-owned)."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Delete",
+    "effect": "delete",
+    "summary": "Soft-deletes a useragent.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Deploy",
+    "effect": "spend",
+    "summary": "Creates a new agent instance from a catalog template, or builds a brand-new custom agent (no template).",
+    "files": [],
+    "fields": [
+      {
+        "name": "agentguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The guid of the agent template from the catalog."
+      },
+      {
+        "name": "custom",
+        "kind": "bool",
+        "required": false,
+        "doc": "Pass true to deploy a custom-built agent (no marketplace template)."
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "required": true,
+        "doc": "Display name for your instance."
+      },
+      {
+        "name": "description",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional description (custom builds."
+      },
+      {
+        "name": "cover",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional cover image URL for this agent, on template deploys and custom builds alike."
+      },
+      {
+        "name": "useprepaid",
+        "kind": "bool",
+        "required": true,
+        "doc": "Send true."
+      },
+      {
+        "name": "tier",
+        "kind": "text",
+        "required": false,
+        "doc": "The plan."
+      },
+      {
+        "name": "credentials",
+        "kind": "json",
+        "required": false,
+        "doc": "Inline credential groups for the channels, twilio-voice, wiro and the settings (the keys [POST /Credentials/List](/docs/agent-credentials#post-credentials."
+      },
+      {
+        "name": "skills",
+        "kind": "json",
+        "required": false,
+        "doc": "Inline skill toggles { \"skillname\"."
+      },
+      {
+        "name": "customskills",
+        "kind": "json",
+        "required": false,
+        "doc": "Inline custom skill rows."
+      },
+      {
+        "name": "connectors",
+        "kind": "texts",
+        "required": false,
+        "doc": "The connectors chosen for this agent, by their catalog slugs, such as [\"apollo\", \"serper\"]."
+      },
+      {
+        "name": "timezone",
+        "kind": "text",
+        "required": false,
+        "doc": "The agent's IANA time zone from its first start, such as \"Europe/Istanbul\" or \"America/New_York\"."
+      },
+      {
+        "name": "wiroapiallowedpaths",
+        "kind": "texts",
+        "required": false,
+        "doc": "The Wiro API endpoints this agent may call with its own Wiro project key, as rules in the format described under [UpdateSettings](#post-useragentupdatesetting."
+      },
+      {
+        "name": "chatsetup",
+        "kind": "text",
+        "required": false,
+        "doc": "Setup From Chat."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Detail",
+    "effect": "read",
+    "summary": "Retrieves full details for a single deployed agent instance, including subscription info, its AI usage and balance (usage), what it cost this month (spend), and the resolved per-model token-rate t.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Logs",
+    "effect": "read",
+    "summary": "Live tail of the agent's activity feed.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "date",
+        "kind": "text",
+        "required": false,
+        "doc": "YYYY-MM-DD to read a specific day's file."
+      },
+      {
+        "name": "lines",
+        "kind": "int",
+        "required": false,
+        "doc": "Max events to return (max 5000)."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/LogsDelete",
+    "effect": "delete",
+    "summary": "Deletes the agent's own turns and tool calls for one date.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "date",
+        "kind": "text",
+        "required": true,
+        "doc": "YYYY-MM-DD of the day to delete."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/LogsFile",
+    "effect": "read",
+    "summary": "Reads the full log of a specific date and returns every event in it, who-did-what rows included.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "date",
+        "kind": "text",
+        "required": true,
+        "doc": "YYYY-MM-DD of the file to read."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/LogsList",
+    "effect": "read",
+    "summary": "Returns the dates that have activity for this agent.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/ApprovalCardAct",
+    "effect": "control",
+    "summary": "Answers one approval card, with your session or your project API key.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent."
+      },
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The guid of the message the card is on."
+      },
+      {
+        "name": "cardid",
+        "kind": "text",
+        "required": true,
+        "doc": "The card's id."
+      },
+      {
+        "name": "action",
+        "kind": "text",
+        "required": true,
+        "doc": "allow."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/Cancel",
+    "effect": "write",
+    "summary": "Cancels an in-progress message.",
+    "files": [],
+    "fields": [
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The message GUID to cancel."
+      },
+      {
+        "name": "agenttoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The agent token to cancel (alternative to messageguid)."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional session scope."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/Delete",
+    "effect": "delete",
+    "summary": "Bulk-deletes one or more messages from a session, with per-side soft-delete semantics.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID."
+      },
+      {
+        "name": "items",
+        "kind": "json",
+        "required": true,
+        "doc": "One or more { messageguid, side } rows."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/DeleteSession",
+    "effect": "delete",
+    "summary": "Deletes messages in the given session for the calling user.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The session key to delete."
+      },
+      {
+        "name": "rotate",
+        "kind": "bool",
+        "required": false,
+        "doc": "Default false."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/Detail",
+    "effect": "read",
+    "summary": "Retrieves the current status and content of a single message.",
+    "files": [],
+    "fields": [
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": false,
+        "doc": "The message GUID returned from Send."
+      },
+      {
+        "name": "agenttoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The agent token returned from Send (alternative to messageguid)."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "Optional session scope."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/History",
+    "effect": "read",
+    "summary": "Retrieves conversation history for a specific agent and session.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "Session identifier."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Maximum number of messages to return."
+      },
+      {
+        "name": "before",
+        "kind": "text",
+        "required": false,
+        "doc": "Message GUID to use as cursor."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/RenameSession",
+    "effect": "write",
+    "summary": "Sets a human-readable display name on a session without touching its messages or its sessionkey.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": true,
+        "doc": "The session to name."
+      },
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "The display name."
+      },
+      {
+        "name": "piiprotection",
+        "kind": "text",
+        "required": false,
+        "doc": "How much of the name stays away from the agent's AI model."
+      },
+      {
+        "name": "piinew",
+        "kind": "json",
+        "required": false,
+        "doc": "At \"client\" and \"live\" only."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/Send",
+    "effect": "spend",
+    "summary": "Sends a user message to a deployed agent.",
+    "files": [
+      "attachments"
+    ],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID (from Deploy or MyAgents)."
+      },
+      {
+        "name": "message",
+        "kind": "text",
+        "required": false,
+        "doc": "The user message text."
+      },
+      {
+        "name": "sessionkey",
+        "kind": "text",
+        "required": false,
+        "doc": "Session identifier for conversation continuity."
+      },
+      {
+        "name": "callbackurl",
+        "kind": "text",
+        "required": false,
+        "doc": "Webhook URL."
+      },
+      {
+        "name": "model",
+        "kind": "text",
+        "required": false,
+        "doc": "Canonical model slug to run this turn on (e.g."
+      },
+      {
+        "name": "piiprotection",
+        "kind": "text",
+        "required": false,
+        "doc": "How much of this message stays away from the agent's AI model."
+      },
+      {
+        "name": "piimap",
+        "kind": "json",
+        "required": false,
+        "doc": "For an app that already found the personal data, at \"ai\"."
+      },
+      {
+        "name": "piinew",
+        "kind": "json",
+        "required": false,
+        "doc": "For a client that masked the text itself, at \"client\" or \"live\" only."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/Sessions",
+    "effect": "read",
+    "summary": "Lists all conversation sessions for an agent.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Message/SetupCardApply",
+    "effect": "control",
+    "summary": "Applies or dismisses one setup card, starts a signin card's sign-in, or applies an add card together with its connect card; the card's buttons in the Wiro web chat call it too.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The agent instance GUID."
+      },
+      {
+        "name": "messageguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The message that holds the card."
+      },
+      {
+        "name": "cardid",
+        "kind": "text",
+        "required": true,
+        "doc": "The card's setup.id."
+      },
+      {
+        "name": "action",
+        "kind": "text",
+        "required": true,
+        "doc": "\"apply\" or \"dismiss\"."
+      },
+      {
+        "name": "values",
+        "kind": "json",
+        "required": false,
+        "doc": "connect cards, and add cards whose needs has one pending key card."
+      },
+      {
+        "name": "signin",
+        "kind": "bool",
+        "required": false,
+        "doc": "add cards whose needs has one pending signin card."
+      },
+      {
+        "name": "redirecturl",
+        "kind": "text",
+        "required": false,
+        "doc": "signin cards."
+      },
+      {
+        "name": "wiroprojectguid",
+        "kind": "text",
+        "required": false,
+        "doc": "project cards, those of the Wiro AI Models connector (wiro)."
+      },
+      {
+        "name": "region",
+        "kind": "text",
+        "required": false,
+        "doc": "connect cards with regions."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/MyAgents",
+    "effect": "read",
+    "summary": "Lists all agent instances deployed under your account.",
+    "files": [],
+    "fields": [
+      {
+        "name": "sort",
+        "kind": "text",
+        "required": false,
+        "doc": "Sort column."
+      },
+      {
+        "name": "order",
+        "kind": "text",
+        "required": false,
+        "doc": "Sort direction."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Results per page (max 1000)."
+      },
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": "Offset for pagination."
+      },
+      {
+        "name": "category",
+        "kind": "text",
+        "required": false,
+        "doc": "Filter by category (comma-separated for multiple)."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Pin",
+    "effect": "write",
+    "summary": "Pins or unpins an agent in its workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "pinned",
+        "kind": "bool",
+        "required": true,
+        "doc": "true to pin, false to unpin."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/PinnedAgents",
+    "effect": "read",
+    "summary": "Lists the pinned agents of the API key's workspace.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/UserAgent/PinnedUnread",
+    "effect": "read",
+    "summary": "Returns the latest message GUID per pinned agent.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/UserAgent/PricingPreview",
+    "effect": "read",
+    "summary": "Previews a plan or skill change without writing anything.",
+    "files": [],
+    "fields": [
+      {
+        "name": "draft",
+        "kind": "bool",
+        "required": false,
+        "doc": "When true, no useragent lookup happens; Wiro resolves the skills array directly."
+      },
+      {
+        "name": "skills",
+        "kind": "texts",
+        "required": false,
+        "doc": "Draft mode only."
+      },
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": false,
+        "doc": "Required for non-draft previews."
+      },
+      {
+        "name": "skillOverrides",
+        "kind": "json",
+        "required": false,
+        "doc": "Override the persisted state with { skillname."
+      },
+      {
+        "name": "tier",
+        "kind": "text",
+        "required": false,
+        "doc": "\"starter\", \"pro\" or \"max\"."
+      },
+      {
+        "name": "withScheduledTasks",
+        "kind": "bool",
+        "required": false,
+        "doc": "Body B only."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Realtime/Cancel",
+    "effect": "write",
+    "summary": "Cancels a WebStart-initiated session before the WebSocket handshake.",
+    "files": [],
+    "fields": [
+      {
+        "name": "cancelToken",
+        "kind": "text",
+        "required": true,
+        "doc": "The cancelToken returned by WebStart."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Realtime/ScreenInfo",
+    "effect": "read",
+    "summary": "Says whether the agent's Screen can open for the caller now, and whether Take Control can.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Realtime/ScreenStart",
+    "effect": "write",
+    "summary": "Issues a one-time ticket for the agent's Screen.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "control",
+        "kind": "bool",
+        "required": false,
+        "doc": "true for a Take Control session."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Realtime/WebStart",
+    "effect": "spend",
+    "summary": "Starts a browser-embedded realtime voice session with the agent.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      },
+      {
+        "name": "session_metadata",
+        "kind": "json",
+        "required": false,
+        "doc": "An object with page_url and display_identifier."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/RenewSubscription",
+    "effect": "spend",
+    "summary": "Two distinct operations share this endpoint depending on the subscription's current state.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/ResetBrowser",
+    "effect": "delete",
+    "summary": "Signs the agent's browser out of every site.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/RunStreamToken",
+    "effect": "read",
+    "summary": "Returns a token for following the agent's Scheduled Tasks, background runs and model runs live on the Agent WebSocket, so you see a run while it happens instead of polling Logs.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The guid of your deployed agent."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/SkillsApply",
+    "effect": "spend",
+    "summary": "Applies a batch of skill toggles in a single transactional unit.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid (template deploy or custom build)."
+      },
+      {
+        "name": "skills",
+        "kind": "json",
+        "required": true,
+        "doc": "Map of { \"skillname\"."
+      },
+      {
+        "name": "tier",
+        "kind": "text",
+        "required": false,
+        "doc": "Kept for older clients."
+      },
+      {
+        "name": "idempotencyKey",
+        "kind": "text",
+        "required": true,
+        "doc": "Caller-generated unique key (UUID recommended), a new one for each change."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Start",
+    "effect": "spend",
+    "summary": "Starts a stopped agent instance.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Stop",
+    "effect": "write",
+    "summary": "Stops a running agent instance.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/TransactionList",
+    "effect": "read",
+    "summary": "Returns one agent's rows, newest first, and a summary of the current calendar month (UTC).",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "The useragent instance guid."
+      },
+      {
+        "name": "kind",
+        "kind": "text",
+        "required": false,
+        "doc": "\"all\" (the default), \"ai-usage\", \"model-run\", \"plan\" or \"funds\"."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Max rows to return."
+      },
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": "Offset for pagination."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/TwilioCallHistory/List",
+    "effect": "read",
+    "summary": "Returns the realtime voice sessions among a useragent's latest messages, covering both Twilio and Web channels despite the Twilio-named path, since both are stored as messages whose metadata.type.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Useragent instance guid."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "How many of the agent's latest messages to read (every kind, not only calls)."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/Update",
+    "effect": "write",
+    "summary": "Updates an agent instance's scalar fields only (title, description, categories, cover URL).",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "required": false,
+        "doc": "New display name."
+      },
+      {
+        "name": "description",
+        "kind": "text",
+        "required": false,
+        "doc": "New description (set to empty string or null to clear)."
+      },
+      {
+        "name": "categories",
+        "kind": "json",
+        "required": false,
+        "doc": "Updated categories."
+      },
+      {
+        "name": "cover",
+        "kind": "text",
+        "required": false,
+        "doc": "New cover image URL (set to empty string or null to clear)."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/UpdateSettings",
+    "effect": "write",
+    "summary": "Writes per-agent preference toggles that are not credentials and not skill rows.",
+    "files": [],
+    "fields": [
+      {
+        "name": "useragentguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "timezone",
+        "kind": "json",
+        "required": false,
+        "doc": "IANA timezone identifier (e.g."
+      },
+      {
+        "name": "teamsessionmode",
+        "kind": "text",
+        "required": false,
+        "doc": "Unified Chat Mode."
+      },
+      {
+        "name": "chatmodel",
+        "kind": "json",
+        "required": false,
+        "doc": "Canonical model slug for chat replies (e.g."
+      },
+      {
+        "name": "cronmodel",
+        "kind": "json",
+        "required": false,
+        "doc": "Same rules as chatmodel, applied to scheduled (cron) turns."
+      },
+      {
+        "name": "voiceprepmodel",
+        "kind": "json",
+        "required": false,
+        "doc": "Same rules as chatmodel, applied to the voice-call prep turn (context assembled before a realtime call)."
+      },
+      {
+        "name": "voicepostcallmodel",
+        "kind": "json",
+        "required": false,
+        "doc": "Same rules as chatmodel, applied to the post-call summary turn after a realtime voice call ends."
+      },
+      {
+        "name": "enabledcommands",
+        "kind": "texts",
+        "required": false,
+        "doc": "Allowlist of in-chat slash commands the agent exposes, as an array of command keys without the leading slash (e.g."
+      },
+      {
+        "name": "wiroapiallowedpaths",
+        "kind": "json",
+        "required": false,
+        "doc": "Limits the agent's own calls to the Wiro API, the ones its skills make with its Wiro project key (for example to run models), to the endpoints you list."
+      },
+      {
+        "name": "chatsetup",
+        "kind": "json",
+        "required": false,
+        "doc": "Setup From Chat."
+      },
+      {
+        "name": "screen",
+        "kind": "json",
+        "required": false,
+        "doc": "Screen."
+      },
+      {
+        "name": "pii",
+        "kind": "json",
+        "required": false,
+        "doc": "PII Protection."
+      },
+      {
+        "name": "sites",
+        "kind": "json",
+        "required": false,
+        "doc": "Allowed Sites."
+      }
+    ]
+  },
+  {
+    "path": "/UserAgent/UpgradeTier",
+    "effect": "spend",
+    "summary": "Moves an active subscription to another plan.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "Your UserAgent instance guid."
+      },
+      {
+        "name": "targetTier",
+        "kind": "text",
+        "required": true,
+        "doc": "The plan to move to."
+      },
+      {
+        "name": "allowDowngrade",
+        "kind": "bool",
+        "required": false,
+        "doc": "true to move to a lower plan at the next renewal."
+      }
+    ]
+  }
+]

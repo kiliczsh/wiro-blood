@@ -1,0 +1,87 @@
+namespace wiro_cli
+
+fn write(text: str) needs { std.sys.Stdio } fails { wiro.Error } {
+    std.sys.Stdio.write_out(text) catch { _ => fail wiro.Error.Invalid { message: "cannot write the output" } }
+}
+
+fn say(line: str) needs { std.sys.Stdio } fails { wiro.Error } { write("$line\n")? }
+
+fn show_json(v: std.json.Value) needs { std.sys.Stdio } fails { wiro.Error } {
+    say(std.json.encode_pretty(v))?
+}
+
+fn json_list(items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for v in items { out.push(v.clone()) }
+    std.json.Value.List { items: out }
+}
+
+/// Prints the part of a growing text that has not been printed yet.
+fn print_growth(mut printed: str, text: str) needs { std.sys.Stdio } fails { wiro.Error } {
+    if text.starts_with(printed) {
+        write(text[printed.len()..])?
+    } else {
+        write("\n$text")?
+    }
+    printed = text.clone()
+}
+
+/// Prints a task's state to standard error and returns the exit code it stands for.
+fn show_state(t: wiro.Task) -> u8 needs { std.sys.Stdio } {
+    let cost = if t.charged is .Some(c) { ", charged $$${c}" } else { "" }
+    std.sys.Stdio.eprintln("task ${t.id}: ${t.status}${cost}")
+    if !t.is_done() || t.succeeded() { return EXIT_OK }
+    if !t.error_text.is_empty() { std.sys.Stdio.eprintln(t.error_text) }
+    std.sys.Stdio.eprintln("wiro: task ${t.id} did not succeed (exit ${t.exit ?? "unknown"})")
+    EXIT_FAILED
+}
+
+/// Prints a task's results to standard output and its state to standard error.
+fn show_task(t: wiro.Task, json: bool) -> u8 needs { std.sys.Stdio } fails { wiro.Error } {
+    if json {
+        show_json(t.raw)?
+    } else {
+        let files: u64 = 0
+        for o in t.outputs {
+            if !o.url.is_empty() { say(o.url)?; files = files + 1 }
+        }
+        if files == 0 && !t.output_text.is_empty() { say(t.output_text)? }
+    }
+    show_state(t)
+}
+
+/// Two decimals, or more for an amount under a cent so that it does not read as nothing.
+fn dollars(x: f64) -> str {
+    "$$${std.text.fmt_f64_fixed(x, if x > 0.0 && x < 0.01 { 6 } else { 2 })}"
+}
+
+/// The last four characters of a key, enough to recognize it, or none of a short one.
+fn masked(key: str) -> str {
+    if key.len() < 12 { return "****" }
+    "****${key[key.floor_char_boundary(key.len() - 4)..]}"
+}
+
+fn is_secret(key: str) -> bool { key == "apikey" || key == "apisecret" || key == "projectapikey" }
+
+/// Hides the project keys that some answers carry, so they do not end up in a terminal or a log.
+fn redact(v: std.json.Value) -> std.json.Value {
+    match v {
+        .Object { keys, values } => {
+            let out = std.json.object()
+            for i in 0..keys.len() {
+                if is_secret(keys[i]) && values[i].is_str() {
+                    wiro.put_text(mut out, keys[i], masked(values[i].as_str() ?? ""))
+                } else {
+                    out.push(keys[i], redact(values[i]))
+                }
+            }
+            std.json.ObjectBuilder.finish(move out)
+        },
+        .List { items } => {
+            let out = std.buf.new<std.json.Value>()
+            for i in 0..items.len() { out.push(redact(items[i])) }
+            .List { items: out }
+        },
+        _ => v.clone(),
+    }
+}

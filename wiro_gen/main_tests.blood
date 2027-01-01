@@ -1,0 +1,40 @@
+namespace wiro_gen
+
+const SAMPLE: str = r#"[
+  {"path": "/Flow/Message/Send", "effect": "spend", "summary": "Sends.", "files": [], "fields": [
+    {"name": "type", "kind": "text", "required": true, "doc": ""},
+    {"name": "input", "kind": "json", "required": false, "doc": "Values."}]},
+  {"path": "/Flow/List", "effect": "read", "summary": "Lists.", "files": [], "fields": []}
+]"#
+
+fn find(outputs: Vec<Output>, path: str) -> str {
+    for o in outputs { if o.path == path { return o.text.clone() } }
+    ""
+}
+
+test "each group gets its own files" {
+    let out = generate(read_spec(SAMPLE)?)
+    assert find(out, "wiro/api/flow.blood").contains("pub struct FlowList {")
+    assert !find(out, "wiro/api/flow.blood").contains("FlowMessageSend")
+    let sdk = find(out, "wiro/api/flow_message.blood")
+    assert sdk.contains("    pub r#type: str,\n") && sdk.contains("    pub input: Option<std.json.Value> = .None,\n")
+    assert find(out, "wiro_cli/api/flow.blood").contains("    Message(FlowMessageApi),\n")
+    assert find(out, "wiro_cli/api/root.blood").contains("    Flow(FlowApi),\n")
+}
+
+test "a costly command asks for --yes" {
+    let out = find(generate(read_spec(SAMPLE)?), "wiro_cli/api/flow_message.blood")
+    assert out.contains("    yes: bool\n") && out.contains("confirm(a.yes, \"This can spend money.\")?")
+}
+
+test "words of a name are split" {
+    assert words("UserAgent", "_") == "user_agent"
+    assert file_name("UserAgent/TwilioCallHistory") == "user_agent_twilio_call_history.blood"
+}
+
+test "a wrong spec is refused" {
+    for bad in ["{}", r#"[{"path":"/A/B","effect":"explode","summary":"","files":[],"fields":[]}]"#, r#"[{"path":"AB","effect":"read","summary":"","files":[],"fields":[]}]"#] {
+        let r: Result<Vec<Endpoint>, BadSpec> = try read_spec(bad)
+        assert r is .Err(_)
+    }
+}

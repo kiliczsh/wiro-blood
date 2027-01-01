@@ -1,0 +1,12 @@
+namespace wiro_cli
+
+test "inputs become JSON" {
+    let v = build_input(.Some("a=b"), ["n:=3", "url=https://x/?a=1", "on:=true"])?
+    assert v.encode() == r#"{"prompt":"a=b","n":3,"url":"https://x/?a=1","on":true}"#
+    for bad in ["novalue", "=x", ":=1", "n:=oops"] {
+        let r: Result<std.json.Value, wiro.Error> = try build_input(.None, [bad.clone()])
+        assert r is .Err(_)
+    }
+    let twice: Result<std.json.Value, wiro.Error> = try build_input(.Some("x"), ["prompt=y"])
+    assert twice is .Err(_)
+}

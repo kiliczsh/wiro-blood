@@ -1,0 +1,70 @@
+namespace wiro
+
+test "only the concurrency limit is retried" {
+    provide { http.Client.Stub(replies("/v1/Run/wiro/flux", 200, LIMITED)), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Run, Error> = try Client.new("k").run_queued(ModelId.parse("wiro/flux")?, prompt_input(), 3)
+        assert r is .Err(_)
+        assert http.ClientStubCtrl.request_count() == 3
+        // It slept 2 and then 4 seconds.
+        assert std.sys.Clock.Test.reading() == 6_000_000_000
+    }
+    provide { http.Client.Stub(http.ClientStubConfig {}), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Run, Error> = try Client.new("k").run_queued(ModelId.parse("wiro/flux")?, prompt_input(), 3)
+        if r is .Err(e) { assert e is .Transport { .. } } else { assert false }
+        assert http.ClientStubCtrl.request_count() == 1
+    }
+}
+
+test "wait returns a finished task" {
+    provide { http.Client.Stub(replies("/v1/Task/Detail", 200, TASK_DONE)), crypto.Unaudited, std.sys.Clock.Test } {
+        let t = Client.new("k").wait(TaskRef.parse("tok"), WaitOptions {})?
+        assert t.succeeded()
+        assert t.model == "wiro/flux"
+        assert t.outputs[0].url == "https://cdn1.wiro.ai/x/0.png"
+        assert (t.charged ?? "") == "0.0035"
+        assert sent_text(http.ClientStubCtrl.requests()[0]) == r#"{"tasktoken":"tok"}"#
+    }
+}
+
+test "task_error does not end a wait, and the timeout names the task" {
+    provide { http.Client.Stub(replies("/v1/Task/Detail", 200, TASK_LOG_ERROR)), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Task, Error> = try Client.new("k").wait(TaskRef.parse("7"), WaitOptions { timeout_s: 9, interval_s: 3 })
+        if r is .Err(e) { assert e == Error.WaitTimeout { task: "7", status: "task_error" } } else { assert false }
+        assert http.ClientStubCtrl.request_count() == 4
+    }
+}
+
+test "wait gives up after repeated transport failures" {
+    provide { http.Client.Stub(http.ClientStubConfig {}), crypto.Unaudited, std.sys.Clock.Test } {
+        let r: Result<Task, Error> = try Client.new("k").wait(TaskRef.parse("7"), WaitOptions {})
+        if r is .Err(e) { assert e is .Transport { .. } } else { assert false }
+        assert http.ClientStubCtrl.request_count() == 4
+    }
+}
+
+test "a cancelled or failed task did not succeed" {
+    let cancelled = read_task(std.json.Value.parse(r#"{"status":"task_cancel","pexit":"0"}"#)?)
+    assert cancelled.is_done() && !cancelled.succeeded()
+    let failed = read_task(std.json.Value.parse(r#"{"status":"task_postprocess_end","pexit":"1"}"#)?)
+    assert failed.is_done() && !failed.succeeded()
+}
+
+test "cancel looks up the id behind a token" {
+    provide { http.Client.Stub(http.ClientStubConfig { routes: [
+        http.StubRoute.text(.Post, http.StubMatch.Exact { path: "/v1/Task/Detail" }, 200, TASK_DONE),
+        http.StubRoute.text(.Post, http.StubMatch.Exact { path: "/v1/Task/Cancel" }, 200, r#"{"result":true}"#),
+    ] }), crypto.Unaudited, std.sys.Clock.Test } {
+        Client.new("k").cancel(TaskRef.parse("tok"))?
+        assert sent_text(http.ClientStubCtrl.requests()[1]) == r#"{"taskid":"7"}"#
+    }
+}
+
+fn file(field: str) -> Upload { Upload { field: field.clone(), name: "a.png", data: [1] } }
+
+test "a run with files fills in the empty URL twin" {
+    let model = read_model(std.json.Value.parse(r#"{"parameters":[{"items":[{"id":"inputImage","type":"fileinput"},{"id":"docsMultiple","type":"multifileinput"},{"id":"any","type":"combinefileinput"},{"id":"prompt","type":"text"}]}]}"#)?)
+    let form = complete_form(model, prompt_input(), [file("inputImage"), file("docsMultiple"), file("docsMultiple"), file("any")])?
+    assert form.encode() == r#"{"prompt":"hi","inputImageUrl":"","docsUrlMultiple":""}"#
+    let wrong: Result<std.json.Value, Error> = try complete_form(model, prompt_input(), [file("prompt")])
+    assert wrong is .Err(_)
+}

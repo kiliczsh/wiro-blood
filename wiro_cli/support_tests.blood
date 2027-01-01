@@ -1,0 +1,39 @@
+namespace wiro_cli
+
+/// Runs one command that needs no WebSocket.
+fn execute(command: Command) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Tty } {
+    settle(try dispatch(command))
+}
+
+fn parse(args: Vec<str>) -> Command fails { cli.Usage } { cli.parse<Command>(args)? }
+
+fn api(routes: Vec<(str, str)>) -> http.ClientStubConfig {
+    let out: Vec<http.StubRoute> = []
+    for r in routes {
+        out.push(http.StubRoute.text(.Post, http.StubMatch.Exact { path: r.0.clone() }, 200, r.1))
+    }
+    http.ClientStubConfig { routes: out }
+}
+
+const NO_TASKS: str = r#"{"result":true,"errors":[],"total":"0","tasklist":[]}"#
+
+fn says(args: Vec<str>, routes: Vec<(str, str)>) -> (u8, str, Vec<http.ClientRequest>) needs { std.sys.Tty } {
+    provide {
+        http.Client.Stub(api(routes)),
+        crypto.Unaudited, std.sys.Clock.Test, std.sys.Env.Test, std.sys.MemFs, std.sys.Stdio.Capture
+    } {
+        std.sys.Env.Test.set("WIRO_API_KEY", "k")
+        std.sys.Fs.write("in.json", std.bytes.of_str("{\"a\":1}")) ?? ()
+        let command = parse(args) catch { u => return (99, cli.show(u), []) }
+        let code = execute(command)
+        (code, std.sys.Stdio.Capture.stdout_text() ?? "", http.ClientStubCtrl.requests())
+    }
+}
+
+fn body_of(r: http.ClientRequest) -> str {
+    match r.body {
+        .Json { data } => data.clone(),
+        _ => "",
+    }
+}

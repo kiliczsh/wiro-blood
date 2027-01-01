@@ -1,0 +1,189 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct SpeakArgs {
+    /// A realtime-tts model, as owner/model
+    @cli.Command(positional: true)
+    model: str
+    /// What to say
+    @cli.Command(positional: true)
+    text: str
+    /// The WAV file to write
+    @cli.Command(short: "o", complete: "files")
+    output: str
+    /// Another input of the model; repeatable
+    @cli.Command(short: "i", value_name: "KEY=VALUE")
+    input: Vec<str>
+    /// Seconds the session may take
+    timeout: u64 = 600
+}
+
+@derive(cli.Command)
+struct SpeechArgs {
+    /// A realtime-stt model, as owner/model
+    @cli.Command(positional: true)
+    model: str
+    /// A 24 kHz mono 16-bit WAV file
+    @cli.Command(positional: true, complete: "files")
+    file: str
+    /// An input of the model; repeatable
+    @cli.Command(short: "i", value_name: "KEY=VALUE")
+    input: Vec<str>
+    /// Seconds the session may take
+    timeout: u64 = 3600
+}
+
+@derive(cli.Command)
+struct TalkArgs {
+    /// A realtime-conversation model, as owner/model
+    @cli.Command(positional: true)
+    model: str
+    /// A 24 kHz mono 16-bit WAV file with what you say
+    @cli.Command(positional: true, complete: "files")
+    file: str
+    /// The WAV file to write the reply to
+    @cli.Command(short: "o", complete: "files")
+    output: str
+    /// An input of the model; repeatable
+    @cli.Command(short: "i", value_name: "KEY=VALUE")
+    input: Vec<str>
+    /// Seconds the session may take
+    timeout: u64 = 600
+}
+
+@derive(Copy, std.Eq)
+enum Mode { Speak, Transcribe, Talk }
+
+/// What a realtime session gave.
+struct Heard { audio: Vec<u8>, failure: Option<str>, cost: str }
+
+/// 200 ms of speech.
+const SPEECH_CHUNK: u64 = 9_600
+const SPEECH_CHUNK_NS: u64 = 200_000_000
+/// Two seconds of silence after what the user said, so that the model notices the end.
+const SILENCE: u64 = 96_000
+
+/// Holds a realtime session until the task ends. Speech goes out at the speed it was spoken.
+fn hold_session(id: str, token: str, speech: Vec<u8>, mode: Mode, timeout_s: u64) -> Heard
+    needs {
+        std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio,
+        http.HostLookup, tls.Tls
+    } fails { wiro.Error } {
+    let heard = Heard { audio: [], failure: .None, cost: "" }
+    let s = wiro.Session.open(token)?
+    defer wiro.Session.close(move s)
+    let start = std.sys.Clock.now()
+    let limit = std.num.min(timeout_s, 86_400) * 1_000_000_000
+    let at: u64 = 0
+    let next_send: u64 = 0
+    let ready = false
+    let ending = false
+    loop {
+        let now = std.sys.Clock.now()
+        if now - start > limit { fail wiro.Error.WaitTimeout { task: id.clone(), status: "the session is open" } }
+        let sending = ready && !ending && at < speech.len()
+        if sending && now >= next_send {
+            let end = std.num.min(at + SPEECH_CHUNK, speech.len())
+            s.send_audio(speech[at..end])?
+            at = end
+            next_send = next_send + SPEECH_CHUNK_NS
+            if at == speech.len() && mode == Mode.Transcribe {
+                s.end()?
+                ending = true
+            }
+            continue
+        }
+        let wait = if sending { (next_send - now) / 1_000_000 + 1 } else { 1_000 }
+        let .Some(event) = s.next(wait)? else { continue }
+        match move event {
+            .Ready => {
+                ready = true
+                next_send = std.sys.Clock.now()
+            },
+            .Audio { data } => heard.audio.push_bytes(data),
+            .Said { by_user, text } => {
+                if mode == Mode.Transcribe {
+                    write("${text.trim()} ")?
+                } else {
+                    say("${if by_user { "you" } else { "model" }}: ${text.trim()}")?
+                }
+            },
+            .TurnEnd => {
+                if mode == Mode.Talk && !ending && at == speech.len() && heard.audio.len() > 0 {
+                    s.end()?
+                    ending = true
+                }
+            },
+            .Failed { message } => heard.failure = .Some(message.trim()),
+            .Stopped { message } => {
+                std.sys.Stdio.eprintln("wiro: $message")
+                ending = true
+            },
+            .Cost { total } => heard.cost = total.clone(),
+            .Cancelled => {
+                heard.failure = .Some("the task was cancelled")
+                break
+            },
+            .Done { success, .. } => {
+                if !success && heard.failure is .None { heard.failure = .Some("the model failed") }
+                break
+            },
+            _ => (),
+        }
+    }
+    heard
+}
+
+/// Runs a realtime model and holds its session. A session that breaks is stopped, so that it does
+/// not go on costing money.
+fn run_session(model: str, inputs: Vec<str>, text: Option<str>, speech: Vec<u8>, mode: Mode, timeout_s: u64) -> Heard
+    needs {
+        std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, std.sys.Env,
+        std.sys.Fs, http.HostLookup, http.Client, crypto.Crypto, tls.Tls
+    } fails { wiro.Error } {
+    let id = wiro.ModelId.parse(model)?
+    let all = inputs.clone()
+    if text is .Some(t) { all.push("text=$t") }
+    let input = build_input(.None, all)?
+    let c = connect(true)?
+    let run = c.run(id, input)?
+    std.sys.Stdio.eprintln("task ${run.id} started; stop it with: wiro kill ${run.id}")
+    let outcome: Result<Heard, wiro.Error> = try hold_session(run.id, run.token, speech, mode, timeout_s)
+    match move outcome {
+        .Ok(heard) => heard,
+        .Err(e) => {
+            let stopped: Result<(), wiro.Error> = try c.kill(wiro.TaskRef.Id { id: run.id.clone() })
+            if stopped is .Ok(_) {
+                std.sys.Stdio.eprintln("stopped task ${run.id}")
+            } else {
+                std.sys.Stdio.eprintln("wiro: could not stop task ${run.id}; check it with: wiro task ${run.id}")
+            }
+            fail e
+        },
+    }
+}
+
+fn finish_session(heard: Heard, output: Option<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { wiro.Error } {
+    if output is .Some(path) {
+        if heard.audio.len() > 0 {
+            std.sys.Fs.write(path, wav_file(heard.audio)) catch {
+                _ => fail wiro.Error.Invalid { message: "cannot write $path" }
+            }
+            let tenths = heard.audio.len() * 10 / (wiro.SPEECH_RATE.to_u64() * 2)
+            std.sys.Stdio.eprintln("wrote $path (${tenths / 10}.${tenths % 10} seconds)")
+        } else if heard.failure is .None {
+            std.sys.Stdio.eprintln("wiro: the model sent no audio")
+            return EXIT_FAILED
+        }
+    }
+    if !heard.cost.is_empty() { std.sys.Stdio.eprintln("cost $$${heard.cost}") }
+    if heard.failure is .Some(why) {
+        std.sys.Stdio.eprintln("wiro: $why")
+        return EXIT_FAILED
+    }
+    EXIT_OK
+}
+
+fn read_speech(path: str) -> Vec<u8> needs { std.sys.Fs } fails { wiro.Error } {
+    wav_samples(wiro.Upload.read("file", path)?.data, path)?
+}

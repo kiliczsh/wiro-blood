@@ -1,0 +1,30 @@
+[
+  {
+    "path": "/Team/List",
+    "effect": "read",
+    "summary": "Lists the teams of an organization.",
+    "files": [],
+    "fields": [
+      {
+        "name": "organizationguid",
+        "kind": "text",
+        "required": true,
+        "doc": ""
+      }
+    ]
+  },
+  {
+    "path": "/Team/Member/List",
+    "effect": "read",
+    "summary": "Lists all members of a team, including pending invitations.",
+    "files": [],
+    "fields": [
+      {
+        "name": "teamguid",
+        "kind": "text",
+        "required": true,
+        "doc": "Team guid."
+      }
+    ]
+  }
+]

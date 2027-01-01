@@ -1,0 +1,197 @@
+namespace wiro
+
+/// Where tasks are followed live.
+pub const SOCKET_URL: str = "wss://socket.wiro.ai/v1"
+
+/// Samples per second of the speech that realtime models take and give: 16-bit little-endian
+/// mono PCM. Realtime music takes 48 kHz mono and gives 48 kHz stereo.
+pub const SPEECH_RATE: u32 = 24_000
+
+/// One thing that happened in a task followed over a WebSocket.
+pub enum Event {
+    /// A realtime model is ready for input.
+    Ready,
+    /// A realtime model finished its turn.
+    TurnEnd,
+    /// Audio from a realtime model.
+    Audio { data: Vec<u8> },
+    /// A finished piece of transcript, from the user or from the model.
+    Said { by_user: bool, text: str },
+    /// Words still being said. Each one replaces the one before it.
+    Interim { text: str },
+    /// Everything a text model has written so far. Each one replaces the one before it.
+    Output { snapshot: Snapshot },
+    /// Another line of output, or progress such as `60%`.
+    Progress { text: str },
+    /// What a realtime session has cost so far in USD.
+    Cost { total: str },
+    /// The server ends the session: a spend limit was reached or the balance ran out.
+    Stopped { message: str },
+    /// A realtime session failed. Wiro may still report success at the end.
+    Failed { message: str },
+    /// The task ended, and no more events follow.
+    Done { success: bool, outputs: Vec<Output> },
+    Cancelled,
+    /// A step such as `task_start`.
+    Step { name: str },
+}
+
+/// A WebSocket that follows one task. Call [[wiro.Session.close]] when done.
+pub linear struct Session { priv conn: http.WsConn, priv token: str }
+
+priv fn read_output_event(message: std.json.Value) -> Event {
+    if message.as_str() is .Some(line) {
+        for (prefix, by_user) in [("TRANSCRIPT_USER:", true), ("TRANSCRIPT_AI:", false)] {
+            if line.starts_with(prefix) { return .Said { by_user, text: line[prefix.len()..].clone() } }
+        }
+        let interim = "TRANSCRIPT_USER_INTERIM:"
+        if line.starts_with(interim) { return .Interim { text: line[interim.len()..].trim() } }
+        if line.starts_with("ERROR:") { return .Failed { message: line[6..].clone() } }
+        return .Progress { text: line.clone() }
+    }
+    if message.get_view("segments") is .Some(_) { return .Output { snapshot: read_snapshot(message) } }
+    let percentage = text(message, "percentage")
+    .Progress { text: if percentage.is_empty() { text(message, "task") } else { "$percentage%" } }
+}
+
+priv fn read_event(v: std.json.Value) -> Event {
+    let name = text(v, "type")
+    match name {
+        "task_stream_ready" => .Ready,
+        "task_stream_end" => .TurnEnd,
+        "task_cancel" => .Cancelled,
+        "task_cost" => .Cost { total: text(v, "cumulativeCost") },
+        "task_session_stopped" => .Stopped { message: text(v, "message") },
+        "task_output" => match v.get_view("message") {
+            .Some(message) => read_output_event(message),
+            .None => .Step { name },
+        },
+        "task_postprocess_end" => .Done { success: truthy(v, "success"), outputs: read_outputs(v, "message") },
+        _ => .Step { name },
+    }
+}
+
+/// The audio behind the `id|` that starts every binary frame.
+priv fn frame_audio(frame: Vec<u8>) -> Vec<u8> {
+    let bar = std.bytes.find_byte(frame, 0, frame.len(), '|')
+    if bar == frame.len() { return [] }
+    frame[bar + 1..].to_vec()
+}
+
+priv fn control_message(kind: str, token: str) -> str {
+    let o = std.json.object()
+    put_text(mut o, "type", kind)
+    put_text(mut o, "tasktoken", token)
+    std.json.ObjectBuilder.finish(move o).encode()
+}
+
+priv fn audio_frame(token: str, pcm: [u8]) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(token.len() + 1 + pcm.len())
+    out.push_str(token)
+    out.push_byte('|')
+    out.push_bytes(pcm)
+    std.bytes.Bytes.into_vec(move out)
+}
+
+/// A realtime music frame: the token, then a record of a type, a big-endian length and a payload.
+priv fn music_frame(token: str, kind: u8, payload: [u8]) -> Vec<u8> {
+    let out = std.bytes.Bytes.with_capacity(token.len() + 6 + payload.len())
+    out.push_str(token)
+    out.push_byte('|')
+    out.push_byte(kind)
+    out.push_u32_be(payload.len().to_u32())
+    out.push_bytes(payload)
+    std.bytes.Bytes.into_vec(move out)
+}
+
+priv fn socket_error(e: http.WsConnError) -> Error {
+    let message = match e {
+        .Protocol(p) => "the WebSocket failed: $p",
+        .Transport(.Timeout {}) => "the WebSocket timed out",
+        .Transport(_) => "the WebSocket connection failed",
+    }
+    Error.Transport { message }
+}
+
+const SOCKET_SEND_NS: u64 = 10_000_000_000
+
+/// Follows the task of a run by its token. A Read Access key gets no token and has to poll.
+pub fn Session.open(token: str) -> Session
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, tls.Tls }
+    fails { Error } {
+    let conn = http.WsConn.connect(SOCKET_URL, [], .None, http.WsDialConfig {}) catch { e => fail socket_error(e) }
+    let s = Session { conn: move conn, token: token.clone() }
+    errdefer Session.close(move s)
+    s.send_control("task_info")?
+    s
+}
+
+priv fn Session.send_control(mut s: Session, kind: str)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    let message = control_message(kind, s.token)
+    http.WsConn.send_text(mut s.conn, message, std.sys.Clock.now() + SOCKET_SEND_NS) catch { e => fail socket_error(e) }
+}
+
+priv fn Session.send_frame(mut s: Session, frame: Vec<u8>)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    http.WsConn.send_binary(mut s.conn, frame, std.sys.Clock.now() + SOCKET_SEND_NS) catch { e => fail socket_error(e) }
+}
+
+/// Waits up to `timeout_ms` for the next event. Returns `.None` when nothing came in that time.
+pub fn Session.next(mut s: Session, timeout_ms: u64) -> Option<Event>
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    let deadline = std.sys.Clock.now() + timeout_ms * 1_000_000
+    loop {
+        let got: Result<Option<http.WsEvent>, http.WsConnError> = try http.WsConn.next_event(mut s.conn, deadline)
+        match move got {
+            .Err(e) => {
+                if e is .Transport(.Timeout {}) { return .None }
+                fail socket_error(e)
+            },
+            .Ok(.None) => fail Error.Transport { message: "the WebSocket closed before the task ended" },
+            .Ok(.Some(event)) => match event {
+                .Message(.Text(line)) => return .Some(read_event(std.json.Value.parse(line) ?? std.json.Value.Null)),
+                .Message(.Binary(frame)) => return .Some(Event.Audio { data: frame_audio(frame) }),
+                .Closed(_) => fail Error.Transport { message: "the WebSocket closed before the task ended" },
+                _ => (),
+            },
+        }
+    }
+}
+
+/// Sends speech to a realtime voice or transcription model, at [[wiro.SPEECH_RATE]].
+pub fn Session.send_audio(mut s: Session, pcm: [u8])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    s.send_frame(audio_frame(s.token, pcm))?
+}
+
+/// Sends an instrument to a realtime music model: 40 ms of 48 kHz mono PCM (3840 bytes), every
+/// 40 ms, silence included.
+pub fn Session.send_music(mut s: Session, pcm: [u8])
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    s.send_frame(music_frame(s.token, 1, pcm))?
+}
+
+/// Changes what a realtime music model plays, with a change record such as `{"style":"..."}`.
+pub fn Session.change_music(mut s: Session, change: std.json.Value)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    s.send_frame(music_frame(s.token, 2, std.bytes.of_str(change.encode())))?
+}
+
+/// Stops the current reply of a voice model that Wiro hosts. Other voice models stop on their own.
+pub fn Session.interrupt(mut s: Session)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    s.send_control("task_session_interrupt")?
+}
+
+/// Asks a realtime session to finish. Keep reading until [[wiro.Event.Done]].
+pub fn Session.end(mut s: Session)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } fails { Error } {
+    s.send_control("task_session_end")?
+}
+
+pub fn Session.close(move s: Session)
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, tls.Tls } {
+    let Session { conn, .. } = move s
+    http.WsConn.close(move conn, http.WsClose.normal(), 2_000)
+}

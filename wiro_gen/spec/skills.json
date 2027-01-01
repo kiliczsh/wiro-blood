@@ -1,0 +1,75 @@
+[
+  {
+    "path": "/Skills/Capabilities",
+    "effect": "read",
+    "summary": "Returns the closed-set vocabulary of high-level capability tags.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/Skills/CredentialSchema",
+    "effect": "read",
+    "summary": "Convenience endpoint.",
+    "files": [],
+    "fields": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "Skill name, with the registry prefix."
+      }
+    ]
+  },
+  {
+    "path": "/Skills/Detail",
+    "effect": "read",
+    "summary": "Returns a single skill by name.",
+    "files": [],
+    "fields": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "Canonical skill name with prefix (e.g."
+      }
+    ]
+  },
+  {
+    "path": "/Skills/List",
+    "effect": "read",
+    "summary": "Lists all skills in the registry.",
+    "files": [],
+    "fields": [
+      {
+        "name": "category",
+        "kind": "text",
+        "required": false,
+        "doc": "Filter by category."
+      },
+      {
+        "name": "capability",
+        "kind": "text",
+        "required": false,
+        "doc": "Filter by capability key (see POST /Skills/Capabilities for the closed-set vocabulary)."
+      },
+      {
+        "name": "user_invocable",
+        "kind": "bool",
+        "required": false,
+        "doc": "When true, only return skills end users can call directly through chat (filters out plumbing skills wired by the runtime)."
+      },
+      {
+        "name": "requires_credentials",
+        "kind": "bool",
+        "required": false,
+        "doc": "Filter by whether the skill requires a credential."
+      },
+      {
+        "name": "name_in",
+        "kind": "texts",
+        "required": false,
+        "doc": "Restrict the response to a specific list of skill names."
+      }
+    ]
+  }
+]

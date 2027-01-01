@@ -1,0 +1,13 @@
+namespace wiro_cli
+
+test "WAV files round trip and other formats are refused" {
+    let pcm: Vec<u8> = [1, 2, 3, 4]
+    let wav = wav_file(pcm)
+    assert wav.len() == 48
+    assert wav_samples(wav, "a.wav")? == pcm
+    wav[24] = 0x44
+    for bad in [wav.clone(), std.bytes.of_str("ID3"), []] {
+        let r: Result<Vec<u8>, wiro.Error> = try wav_samples(bad, "a.wav")
+        assert r is .Err(_)
+    }
+}

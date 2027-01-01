@@ -1,0 +1,181 @@
+[
+  {
+    "path": "/SpendLimit/Codes",
+    "effect": "read",
+    "summary": "Returns what the team spent on each of its client and project codes in a range of days, the most first.",
+    "files": [],
+    "fields": [
+      {
+        "name": "from",
+        "kind": "text",
+        "required": false,
+        "doc": "The first day, in UTC, such as \"2026-12-01\"."
+      },
+      {
+        "name": "to",
+        "kind": "text",
+        "required": false,
+        "doc": "The last day, included."
+      },
+      {
+        "name": "member",
+        "kind": "text",
+        "required": false,
+        "doc": "A team member's uuid."
+      },
+      {
+        "name": "daily",
+        "kind": "bool",
+        "required": false,
+        "doc": "true gives a row for each day, person and code, in the order of the days, up to 31 days in one answer."
+      }
+    ]
+  },
+  {
+    "path": "/SpendLimit/List",
+    "effect": "read",
+    "summary": "Returns the spend limits of the call's workspace, each with what has been spent in its current period, and how the call itself counts.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/SpendLimit/Preview",
+    "effect": "read",
+    "summary": "Shows what /SpendLimit/Set would do, and changes nothing.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"group\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "period",
+        "kind": "text",
+        "required": false,
+        "doc": "\"month\" or \"day\"."
+      },
+      {
+        "name": "amountusd",
+        "kind": "float",
+        "required": true,
+        "doc": "The limit in USD, rounded to cents."
+      },
+      {
+        "name": "alertpct",
+        "kind": "int",
+        "required": false,
+        "doc": "When the alert email goes out."
+      },
+      {
+        "name": "name",
+        "kind": "text",
+        "required": false,
+        "doc": "Only for group."
+      },
+      {
+        "name": "members",
+        "kind": "json",
+        "required": false,
+        "doc": "Only for group."
+      }
+    ]
+  },
+  {
+    "path": "/SpendLimit/Remove",
+    "effect": "control",
+    "summary": "Removes a spend limit from the call's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "The limit's guid from /SpendLimit/List."
+      }
+    ]
+  },
+  {
+    "path": "/SpendLimit/Set",
+    "effect": "control",
+    "summary": "Adds a spend limit to the call's workspace, or changes the existing limit with the same scope, target and period.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"group\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "period",
+        "kind": "text",
+        "required": false,
+        "doc": "\"month\" or \"day\"."
+      },
+      {
+        "name": "amountusd",
+        "kind": "float",
+        "required": true,
+        "doc": "The limit in USD, rounded to cents."
+      },
+      {
+        "name": "alertpct",
+        "kind": "int",
+        "required": false,
+        "doc": "When the alert email goes out."
+      },
+      {
+        "name": "name",
+        "kind": "text",
+        "required": false,
+        "doc": "Only for group."
+      },
+      {
+        "name": "members",
+        "kind": "json",
+        "required": false,
+        "doc": "Only for group."
+      }
+    ]
+  },
+  {
+    "path": "/SpendLimit/Usage",
+    "effect": "read",
+    "summary": "Returns what the call's workspace has spent this month or today, in total and by surface, member, API key and agent, and on request where it went by model, for the whole workspace or one team member.",
+    "files": [],
+    "fields": [
+      {
+        "name": "period",
+        "kind": "text",
+        "required": false,
+        "doc": "\"month\" or \"day\"."
+      },
+      {
+        "name": "breakdown",
+        "kind": "bool",
+        "required": false,
+        "doc": "true adds usage.breakdown."
+      },
+      {
+        "name": "member",
+        "kind": "text",
+        "required": false,
+        "doc": "A team member's uuid."
+      }
+    ]
+  }
+]

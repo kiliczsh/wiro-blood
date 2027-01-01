@@ -1,0 +1,127 @@
+[
+  {
+    "path": "/Task/Cancel",
+    "effect": "write",
+    "summary": "Cancels a task that is still in the queue stage.",
+    "files": [],
+    "fields": [
+      {
+        "name": "taskid",
+        "kind": "text",
+        "required": true,
+        "doc": "The numeric task ID returned by the Run endpoint."
+      }
+    ]
+  },
+  {
+    "path": "/Task/Detail",
+    "effect": "read",
+    "summary": "Retrieves the current status and output of a task.",
+    "files": [],
+    "fields": [
+      {
+        "name": "tasktoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The task token returned from the Run endpoint."
+      },
+      {
+        "name": "taskid",
+        "kind": "text",
+        "required": false,
+        "doc": "The task ID (alternative to tasktoken)."
+      }
+    ]
+  },
+  {
+    "path": "/Task/InputOutputDelete",
+    "effect": "delete",
+    "summary": "Deletes the task's input and output files.",
+    "files": [],
+    "fields": [
+      {
+        "name": "tasktoken",
+        "kind": "text",
+        "required": true,
+        "doc": "The task token (socketaccesstoken)."
+      }
+    ]
+  },
+  {
+    "path": "/Task/Kill",
+    "effect": "write",
+    "summary": "Terminates a task that is currently running (any status after assign).",
+    "files": [],
+    "fields": [
+      {
+        "name": "taskid",
+        "kind": "text",
+        "required": false,
+        "doc": "The numeric task ID."
+      },
+      {
+        "name": "socketaccesstoken",
+        "kind": "text",
+        "required": false,
+        "doc": "The task token returned by the Run endpoint (alternative to taskid)."
+      }
+    ]
+  },
+  {
+    "path": "/Task/List",
+    "effect": "read",
+    "summary": "Lists the tasks of the call's workspace, newest first.",
+    "files": [],
+    "fields": [
+      {
+        "name": "surface",
+        "kind": "text",
+        "required": false,
+        "doc": "Only the tasks of one surface."
+      },
+      {
+        "name": "type",
+        "kind": "text",
+        "required": false,
+        "doc": "\"model\" for model runs, \"train\" for training runs, or \"running\" for the tasks that have not ended and were not cancelled, queued ones included."
+      },
+      {
+        "name": "projectid",
+        "kind": "text",
+        "required": false,
+        "doc": "Only the tasks of this project, by its id from /Project/List."
+      },
+      {
+        "name": "modelid",
+        "kind": "text",
+        "required": false,
+        "doc": "Only the runs of this model, by its id from /Tool/List."
+      },
+      {
+        "name": "modelName",
+        "kind": "text",
+        "required": false,
+        "doc": "Only the runs of the models whose owner or slug contains this text, ignoring case."
+      },
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": "How many tasks to skip, for the next page."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "How many tasks to return."
+      }
+    ]
+  },
+  {
+    "path": "/Task/Stat",
+    "effect": "read",
+    "summary": "Shows task statistics over time.",
+    "files": [],
+    "fields": []
+  }
+]

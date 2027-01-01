@@ -1,0 +1,29 @@
+namespace wiro
+
+fn access_of(status: u16, body: str) -> Result<Access, Error> {
+    provide { http.Client.Stub(replies("/v1/SpendLimit/List", status, body)), crypto.Unaudited, std.sys.Clock.Test } {
+        try { Client.new("k").key_info()?.access }
+    }
+}
+
+test "key access is read from the answer or from the refusal" {
+    assert access_of(200, r#"{"result":true,"caller":{"keyaccess":"full"}}"#) is .Ok(.Full)
+    assert access_of(200, r#"{"result":true,"caller":{"keyaccess":"run"}}"#) is .Ok(.Run)
+    assert access_of(403, r#"{"result":false,"errors":[{"code":0,"message":"This project's API key has Read access: it can't call /SpendLimit/List."}]}"#) is .Ok(.Read)
+    assert access_of(403, r#"{"result":false,"errors":[{"code":0,"message":"Something else"}]}"#) is .Err(_)
+    assert access_of(401, r#"{"result":false,"errors":[{"code":0,"message":"Project authorization is not valid."}]}"#) is .Err(_)
+}
+
+test "the balance adds deposits, coupons and store revenue" {
+    provide { http.Client.Stub(replies("/v1/Wallet/List", 200, r#"{"result":true,"wallet":[{"symbol":"USD","amount":"12.5","giftedamount":2,"storeamount":null}]}"#)), crypto.Unaudited, std.sys.Clock.Test } {
+        assert Client.new("k").balance()? == 14.5
+    }
+}
+
+test "spend limits say what they cap" {
+    let info = read_key_info(std.json.Value.parse(r#"{"caller":{"projectid":"48","keyaccess":"full"},"limits":[{"scope":"account","target":"","targetlabel":null,"period":"month","amountusd":500,"spentusd":248.7},{"scope":"project","target":"48","targetlabel":"cli","period":"day","amountusd":"1","spentusd":0}]}"#)?)?
+    let .Some(limits) = info.limits else { assert false; return }
+    assert limits.len() == 2
+    assert !limits[0].is_this_key && limits[0].label == "" && limits[0].spent_usd == 248.7
+    assert limits[1].is_this_key && limits[1].amount_usd == 1.0 && limits[1].period == "day"
+}

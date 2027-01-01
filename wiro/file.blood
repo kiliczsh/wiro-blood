@@ -1,0 +1,135 @@
+namespace wiro
+
+/// The largest file Wiro takes: 100 MB.
+pub const MAX_UPLOAD_BYTES: u64 = 100_000_000
+
+pub struct File {
+    pub id: str,
+    pub name: str,
+    pub kind: str,
+    pub size: str,
+    /// Pass this to a model. Anyone who has it can open the file.
+    pub url: str,
+}
+
+/// A file to send in a form.
+pub struct Upload {
+    /// The form field, which for a run is the id of the model's input.
+    pub field: str,
+    /// The file name. Its extension tells Wiro the type.
+    pub name: str,
+    pub data: Vec<u8>,
+}
+
+/// Reads a local file to send in `field`.
+pub fn Upload.read(field: str, path: str) -> Upload needs { std.sys.Fs } fails { Error } {
+    let stat = std.sys.Fs.stat(path) catch { _ => fail invalid("cannot read $path") }
+    if stat.len > MAX_UPLOAD_BYTES { fail invalid("$path is larger than the 100 MB Wiro takes") }
+    let data = std.sys.Fs.read(path) catch { _ => fail invalid("cannot read $path") }
+    let name = std.path.file_name(path) catch { _ => fail invalid("$path names no file") }
+    Upload { field: field.clone(), name, data }
+}
+
+/// A boundary that occurs in none of the files.
+priv fn boundary_for(files: Vec<Upload>) -> str {
+    let n: u64 = 0
+    loop {
+        let candidate = "----wiro-blood-$n"
+        let needle = std.bytes.of_str(candidate)
+        let taken = false
+        for f in files {
+            if std.bytes.find(f.data, 0, f.data.len(), needle) != f.data.len() { taken = true }
+        }
+        if !taken { return candidate }
+        n = n + 1
+    }
+}
+
+/// Escapes a name the way browsers do, so it cannot end its header.
+priv fn form_name(name: str) -> str {
+    name.replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
+}
+
+priv fn push_field(mut out: std.bytes.Bytes, boundary: str, name: str, value: str) {
+    out.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"${form_name(name)}\"\r\n\r\n")
+    out.push_str(value)
+    out.push_str("\r\n")
+}
+
+/// Lays out the members of `fields` and the files as `multipart/form-data`. Strings go as they
+/// are and other values as JSON. A list whose field also has files becomes one part per item,
+/// which is how Wiro takes files and URLs for the same input.
+priv fn form_body(boundary: str, fields: std.json.Value, files: Vec<Upload>) -> Vec<u8> {
+    let size: u64 = 1024
+    for f in files { size = size + f.data.len() + 512 }
+    let out = std.bytes.Bytes.with_capacity(size)
+    if fields is .Object { keys, values } {
+        for i in 0..keys.len() {
+            let mixed = false
+            for f in files { if f.field == keys[i] { mixed = true } }
+            if mixed && values[i].is_array() {
+                for j in 0..values[i].len() {
+                    if values[i].at_view(j) is .Some(v) {
+                        push_field(mut out, boundary, keys[i], scalar_text(v) ?? v.encode())
+                    }
+                }
+            } else {
+                push_field(mut out, boundary, keys[i], scalar_text(values[i]) ?? values[i].encode())
+            }
+        }
+    }
+    for f in files {
+        let kind = std.mime.from_path(f.name) ?? "application/octet-stream"
+        out.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"${form_name(f.field)}\"; ")
+        out.push_str("filename=\"${form_name(f.name)}\"\r\nContent-Type: $kind\r\n\r\n")
+        out.push_bytes(f.data)
+        out.push_str("\r\n")
+    }
+    out.push_str("--$boundary--\r\n")
+    std.bytes.Bytes.into_vec(move out)
+}
+
+priv fn form_request(url: str, fields: std.json.Value, files: Vec<Upload>) -> http.ClientRequest fails { Error } {
+    for f in files {
+        if f.data.len() > MAX_UPLOAD_BYTES { fail invalid("${f.name} is larger than the 100 MB Wiro takes") }
+    }
+    let boundary = boundary_for(files)
+    let req = http.ClientRequest.post(url)
+        .with_bytes_body(form_body(boundary, fields, files))
+        .with_timeout(http.ClientTimeout { headers_ms: 600_000, total_ms: 600_000 })
+    with_header(move req, "content-type", "multipart/form-data; boundary=$boundary")?
+}
+
+/// Calls an endpoint that takes `multipart/form-data`. See [[wiro.Client.post]].
+pub fn Client.post_form(c: Client, path: str, fields: std.json.Value, files: Vec<Upload>) -> std.json.Value
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    send(c, form_request("${c.base_url}${path}", fields, files)?)?
+}
+
+/// Uploads bytes as a file called `name`, whose extension tells Wiro the type. Wiro deletes a
+/// file nobody has used for a month.
+pub fn Client.upload_bytes(c: Client, name: str, data: [u8]) -> File
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    c.upload_file(Upload { field: "file", name: name.clone(), data: data.to_vec() })?
+}
+
+priv fn Client.upload_file(c: Client, file: Upload) -> File
+    needs { http.Client, crypto.Crypto, std.sys.Clock } fails { Error } {
+    let res = c.post_form("/File/Upload", std.json.ObjectBuilder.finish(std.json.object()), [file.clone()])?
+    let found = members(res, "list")
+    if found.len() == 0 { fail Error.Decode { status: 200, message: "the upload returned no file" } }
+    let f = found[0]
+    File {
+        id: text(f, "id"),
+        name: text(f, "name"),
+        kind: text(f, "contenttype"),
+        size: text(f, "size"),
+        url: text(f, "url"),
+    }
+}
+
+/// Uploads a local file.
+pub fn Client.upload(c: Client, path: str) -> File
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Fs } fails { Error } {
+    c.upload_file(Upload.read("file", path)?)?
+}

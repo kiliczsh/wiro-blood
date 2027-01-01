@@ -1,0 +1,41 @@
+namespace wiro
+
+/// Error code of a run refused because too many tasks are active. No task was created.
+pub const CODE_CONCURRENCY: i64 = 96
+/// Error code of a run refused for lack of funds.
+pub const CODE_BALANCE: i64 = 97
+
+/// Everything an SDK call can fail with.
+@derive(std.Eq)
+pub enum Error {
+    /// Wiro answered and refused the call. Most refusals come with HTTP 200.
+    Api { status: u16, code: i64, message: str },
+    /// The request did not complete, so its outcome is unknown.
+    Transport { message: str },
+    /// The answer was not the JSON the API documents.
+    Decode { status: u16, message: str },
+    /// The call was refused locally, before anything was sent.
+    Invalid { message: str },
+    /// The wait ended first. The task keeps running: wait for it again, do not run it again.
+    WaitTimeout { task: str, status: str },
+}
+
+pub fn Error.describe(e: Error) -> str {
+    match e {
+        .Api { status, code, message } => "Wiro refused the request: $message (code $code, HTTP $status)",
+        .Transport { message } => "request failed: $message",
+        .Decode { status, message } => "unexpected answer from Wiro (HTTP $status): $message",
+        .Invalid { message } => message.clone(),
+        .WaitTimeout { task, status } => "task $task is still running ($status)",
+    }
+}
+
+/// Whether the run was refused by the concurrency limit, which is safe to retry.
+pub fn Error.is_concurrency_limit(e: Error) -> bool {
+    match e {
+        .Api { code, .. } => code == CODE_CONCURRENCY,
+        _ => false,
+    }
+}
+
+priv fn invalid(message: str) -> Error { Error.Invalid { message: message.clone() } }

@@ -1,0 +1,9 @@
+[
+  {
+    "path": "/Organization/List",
+    "effect": "read",
+    "summary": "Returns all organizations you belong to, including active and deleted ones.",
+    "files": [],
+    "fields": []
+  }
+]

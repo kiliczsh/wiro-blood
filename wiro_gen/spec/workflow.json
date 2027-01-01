@@ -1,0 +1,376 @@
+[
+  {
+    "path": "/Workflow/Add",
+    "effect": "write",
+    "summary": "Saves a new, private workflow in the key's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "title",
+        "kind": "text",
+        "required": true,
+        "doc": "The workflow's title."
+      },
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The title part of the slug."
+      },
+      {
+        "name": "contents",
+        "kind": "text",
+        "required": true,
+        "doc": "The prepared graph as a JSON string."
+      },
+      {
+        "name": "description",
+        "kind": "text",
+        "required": false,
+        "doc": "What the workflow does and what people should put in its inputs."
+      },
+      {
+        "name": "tags",
+        "kind": "text",
+        "required": false,
+        "doc": "A JSON string of an array of tags, such as \"[\\\"ads\\\",\\\"video\\\"]\"."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/Clone",
+    "effect": "write",
+    "summary": "Copies a workflow from the public gallery into the key's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The full slug of a workflow listed in the gallery."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/Delete",
+    "effect": "delete",
+    "summary": "Deletes a workflow of the key's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The full slug."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/Detail",
+    "effect": "read",
+    "summary": "Returns one workflow with its graph.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The full slug, such as product-ad-a1B2c."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/List",
+    "effect": "read",
+    "summary": "Lists the workflows of the key's workspace, or searches the public gallery.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": false,
+        "doc": "\"my\" (default) for the key's workspace, \"public\" for the public gallery."
+      },
+      {
+        "name": "search",
+        "kind": "text",
+        "required": false,
+        "doc": "Text to look for in the slug, title, description or tags."
+      },
+      {
+        "name": "sort",
+        "kind": "text",
+        "required": false,
+        "doc": "my."
+      },
+      {
+        "name": "order",
+        "kind": "text",
+        "required": false,
+        "doc": "DESC (default) or ASC."
+      },
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": "Offset for paging."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Rows per page."
+      },
+      {
+        "name": "ispublic",
+        "kind": "text",
+        "required": false,
+        "doc": "my only."
+      },
+      {
+        "name": "tags",
+        "kind": "json",
+        "required": false,
+        "doc": "public only."
+      },
+      {
+        "name": "model",
+        "kind": "text",
+        "required": false,
+        "doc": "public only."
+      },
+      {
+        "name": "onlyfavorites",
+        "kind": "text",
+        "required": false,
+        "doc": "public only."
+      },
+      {
+        "name": "toolpreview",
+        "kind": "text",
+        "required": false,
+        "doc": "public only."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/Prepare",
+    "effect": "read",
+    "summary": "Prepares a graph you wrote for saving, the way the Wiro editor does.",
+    "files": [],
+    "fields": [
+      {
+        "name": "contents",
+        "kind": "json",
+        "required": true,
+        "doc": "The graph, as an object or a JSON string."
+      },
+      {
+        "name": "mode",
+        "kind": "text",
+        "required": false,
+        "doc": "\"create\" (default) lays every step out again, for a new workflow."
+      },
+      {
+        "name": "anchorNodeIds",
+        "kind": "json",
+        "required": false,
+        "doc": "apply only."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/Run",
+    "effect": "spend",
+    "summary": "Starts a run and answers at once with its token.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The full slug."
+      },
+      {
+        "name": "input",
+        "kind": "json",
+        "required": false,
+        "doc": "Values for the Start fields, keyed as in schema.input."
+      },
+      {
+        "name": "breakpointNodeId",
+        "kind": "text",
+        "required": false,
+        "doc": "A step id to stop after (see Breakpoints)."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/RunDetail",
+    "effect": "read",
+    "summary": "Returns a run and its steps.",
+    "files": [],
+    "fields": [
+      {
+        "name": "workflowtoken",
+        "kind": "text",
+        "required": true,
+        "doc": "The run token."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/RunHistory",
+    "effect": "read",
+    "summary": "Lists runs, newest first.",
+    "files": [],
+    "fields": [
+      {
+        "name": "start",
+        "kind": "int",
+        "required": false,
+        "doc": "Offset."
+      },
+      {
+        "name": "limit",
+        "kind": "int",
+        "required": false,
+        "doc": "Default 20, maximum 1000."
+      },
+      {
+        "name": "status",
+        "kind": "text",
+        "required": false,
+        "doc": "running, completed, failed, stopped or cancelled."
+      },
+      {
+        "name": "search",
+        "kind": "text",
+        "required": false,
+        "doc": "Text in the workflow's title, or its slug without the 5-character id."
+      },
+      {
+        "name": "workflowid",
+        "kind": "int",
+        "required": false,
+        "doc": "Only the runs of this workflow id."
+      },
+      {
+        "name": "sort",
+        "kind": "text",
+        "required": false,
+        "doc": "id (default), starttime, status or totalcost."
+      },
+      {
+        "name": "order",
+        "kind": "text",
+        "required": false,
+        "doc": "DESC (default) or ASC."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/RunNodeDetail",
+    "effect": "read",
+    "summary": "Shows what one model step received and returned, to debug a failed step.",
+    "files": [],
+    "fields": [
+      {
+        "name": "tasktoken",
+        "kind": "text",
+        "required": true,
+        "doc": "The step's tasktoken from RunDetail."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/RunResume",
+    "effect": "spend",
+    "summary": "Continues a failed or stopped run on the same token.",
+    "files": [],
+    "fields": [
+      {
+        "name": "workflowtoken",
+        "kind": "text",
+        "required": true,
+        "doc": "The run token."
+      },
+      {
+        "name": "breakpointNodeId",
+        "kind": "text",
+        "required": false,
+        "doc": "A new breakpoint."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/Update",
+    "effect": "write",
+    "summary": "Changes a workflow of the key's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "The full slug."
+      },
+      {
+        "name": "title",
+        "kind": "text",
+        "required": false,
+        "doc": "A new title."
+      },
+      {
+        "name": "description",
+        "kind": "text",
+        "required": false,
+        "doc": "A new description."
+      },
+      {
+        "name": "tags",
+        "kind": "text",
+        "required": false,
+        "doc": "A JSON string of the new tag array."
+      },
+      {
+        "name": "contents",
+        "kind": "text",
+        "required": false,
+        "doc": "A new graph as a JSON string, prepared with mode."
+      },
+      {
+        "name": "loadedUpdatetime",
+        "kind": "text",
+        "required": false,
+        "doc": "The updatetime you read."
+      },
+      {
+        "name": "force",
+        "kind": "bool",
+        "required": false,
+        "doc": "true saves even when loadedUpdatetime no longer matches."
+      },
+      {
+        "name": "input",
+        "kind": "json",
+        "required": false,
+        "doc": "Protected clones only."
+      }
+    ]
+  },
+  {
+    "path": "/Workflow/UtilityDetail",
+    "effect": "read",
+    "summary": "Returns a built-in utility's parameters and output ports, in the same shape as a model's parameters in Tool/Detail.",
+    "files": [],
+    "fields": [
+      {
+        "name": "slug",
+        "kind": "text",
+        "required": true,
+        "doc": "workflow-utilities/output-filter, workflow-utilities/merge-text or workflow-utilities/split-text."
+      }
+    ]
+  }
+]

@@ -1,0 +1,19 @@
+namespace wiro
+
+test "model names are checked before they reach a URL" {
+    let id = ModelId.parse("google/nano-banana-2.5")?
+    assert id.to_text() == "google/nano-banana-2.5"
+    for bad in ["", "google", "a/b/c", "a/", "/b", "a/..", "a/b?x=1", "a/b c"] {
+        let r: Result<ModelId, Error> = try ModelId.parse(bad)
+        assert r is .Err(_)
+    }
+}
+
+test "model inputs are read with their options" {
+    let m = read_model(std.json.Value.parse(r#"{"cleanslugowner":"google","cleanslugproject":"nano","title":"Nano","categories":["llm"],"parameters":[{"items":[{"id":"ratio","type":"select","required":true,"defaultvalue":"1:1","options":[{"text":"Square","value":"1:1"},{"text":"Wide","value":"16:9"}]}]}]}"#)?)
+    assert m.slug == "google/nano"
+    assert m.params[0].required
+    assert m.params[0].options.len() == 2
+    // The catalog sends null instead of a list.
+    assert read_model(std.json.Value.parse(r#"{"parameters":null}"#)?).params.len() == 0
+}

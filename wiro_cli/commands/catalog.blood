@@ -1,0 +1,66 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct ModelsArgs {
+    /// Words to search for
+    @cli.Command(positional: true)
+    search: Option<str>
+    /// Only models of this owner, such as google
+    owner: Option<str>
+    /// Only models of this category, such as text-to-image; repeatable
+    category: Vec<str>
+    /// How many models to list
+    @cli.Command(short: "n")
+    limit: u64 = 20
+    /// Print the models as JSON
+    json: bool
+}
+
+fn models(a: ModelsArgs) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let page = connect(false)?.models(wiro.ModelQuery {
+        search: a.search.clone() ?? "",
+        owner: a.owner.clone() ?? "",
+        categories: a.category.clone(),
+        limit: a.limit,
+    })?
+    if a.json {
+        show_json(json_list([m.raw.clone() for m in page.models]))?
+        return EXIT_OK
+    }
+    for m in page.models { say("${m.slug}\t${m.title}")? }
+    std.sys.Stdio.eprintln("${page.models.len()} of ${page.total} models")
+    EXIT_OK
+}
+
+@derive(cli.Command)
+struct ModelArgs {
+    /// The model, as owner/model
+    @cli.Command(positional: true)
+    model: str
+    /// Print the model as JSON
+    json: bool
+}
+
+fn model(a: ModelArgs) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio }
+    fails { wiro.Error } {
+    let id = wiro.ModelId.parse(a.model)?
+    let m = connect(false)?.model(id)?
+    if a.json {
+        show_json(m.raw)?
+        return EXIT_OK
+    }
+    say("${m.slug}: ${m.title}")?
+    if !m.description.is_empty() { say(m.description)? }
+    say("\nInputs:")?
+    for p in m.params {
+        let required = if p.required { ", required" } else { "" }
+        say("  ${p.id} (${p.kind}${required})")?
+        if !p.note.is_empty() { say("      ${p.note}")? }
+        if p.options.len() > 0 { say("      one of: ${std.text.join(p.options, ", ")}")? }
+        if !p.default_value.is_empty() { say("      example: ${p.default_value}")? }
+    }
+    EXIT_OK
+}

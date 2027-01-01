@@ -1,0 +1,48 @@
+namespace wiro_cli
+
+@derive(cli.Command)
+struct WatchArgs {
+    /// The task's id or token
+    @cli.Command(positional: true)
+    task: str
+    /// Seconds to follow it
+    timeout: u64 = 600
+}
+
+fn watch(a: WatchArgs) -> u8
+    needs {
+        std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, std.sys.Env,
+        std.sys.Fs, http.HostLookup, http.Client, crypto.Crypto, tls.Tls
+    } fails { wiro.Error } {
+    // A finished task sends no more events, so look first.
+    let task = connect(true)?.task(wiro.TaskRef.parse(a.task))?
+    if task.is_done() { return show_task(task, false)? }
+    if task.token.is_empty() {
+        fail wiro.Error.Invalid { message: "a Read Access key cannot follow a task live; use: wiro task ${task.id} --wait" }
+    }
+    let s = wiro.Session.open(task.token)?
+    defer wiro.Session.close(move s)
+    let limit = std.sys.Clock.now() + std.num.min(a.timeout, 86_400) * 1_000_000_000
+    let printed = ""
+    loop {
+        if std.sys.Clock.now() > limit { fail wiro.Error.WaitTimeout { task: task.id.clone(), status: "still followed" } }
+        let .Some(event) = s.next(1_000)? else { continue }
+        match move event {
+            .Output { snapshot } => print_growth(mut printed, snapshot.answer)?,
+            .Progress { text } => std.sys.Stdio.eprintln(text),
+            .Said { text, .. } => say(text)?,
+            .Step { name } => std.sys.Stdio.eprintln(name),
+            .Failed { message } | .Stopped { message } => std.sys.Stdio.eprintln("wiro: $message"),
+            .Cancelled => {
+                std.sys.Stdio.eprintln("wiro: the task was cancelled")
+                return EXIT_FAILED
+            },
+            .Done { success, outputs } => {
+                if !printed.is_empty() { write("\n")? }
+                for o in outputs { if !o.url.is_empty() { say(o.url)? } }
+                return if success { EXIT_OK } else { EXIT_FAILED }
+            },
+            _ => (),
+        }
+    }
+}

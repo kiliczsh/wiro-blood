@@ -1,0 +1,148 @@
+namespace wiro_cli
+
+/// Run AI models on Wiro.
+@derive(cli.Command)
+@cli.Command(
+    name: "wiro",
+    version: "0.1.0",
+    after_help: "WIRO_API_KEY and WIRO_API_SECRET win over the key that login saved. Searching and describing models needs no key.",
+)
+enum Command {
+    /// Save the API key of a project on this computer
+    Login,
+    /// Delete the saved API key
+    Logout,
+    /// Show the key in use, its access, balance and spend limits
+    @cli.Command(alias: "whoami")
+    Status,
+    /// Search the model catalog
+    Models(ModelsArgs),
+    /// Show a model and its inputs
+    Model(ModelArgs),
+    /// Run a model and wait for its result (this spends money)
+    Run(RunArgs),
+    /// Show a task
+    Task(TaskArgs),
+    /// List recent tasks
+    Tasks(TasksArgs),
+    /// Cancel a queued task
+    Cancel(TargetArgs),
+    /// Stop a running task
+    Kill(TargetArgs),
+    /// Upload a file and print its URL
+    Upload(UploadArgs),
+    /// Chat with a model of the LLM gateway (this spends money)
+    Chat(ChatArgs),
+    /// Follow a running task live
+    Watch(WatchArgs),
+    /// Turn text into speech with a realtime model (this spends money)
+    Speak(SpeakArgs),
+    /// Turn speech into text with a realtime model (this spends money)
+    Transcribe(SpeechArgs),
+    /// Say something to a realtime voice model and hear its reply (this spends money)
+    Talk(TalkArgs),
+    /// Use the OpenAI and Anthropic compatible gateway directly
+    Gateway(GatewayCommand),
+    /// Call any other endpoint: workflows, agents, Studio, limits, rules and more
+    Api(Api),
+}
+
+fn dispatch(command: Command) -> u8
+    needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Tty }
+    fails { wiro.Error } {
+    match command {
+        .Login => {
+            let key = ask_secretly("API key (hidden): ")?
+            let secret = ask_secretly("API secret (hidden; just Enter for an API Key Only project): ")?
+            login(key, secret)?
+        },
+        .Logout => {
+            let deleted = delete_credentials()?
+            std.sys.Stdio.eprintln(if deleted { "deleted the saved key" } else { "there is no saved key" })
+            EXIT_OK
+        },
+        .Status => status()?,
+        .Models(a) => models(a)?,
+        .Model(a) => model(a)?,
+        .Run(a) => run(a)?,
+        .Task(a) => task(a)?,
+        .Tasks(a) => tasks(a)?,
+        .Cancel(a) => {
+            connect(true)?.cancel(wiro.TaskRef.parse(a.task))?
+            std.sys.Stdio.eprintln("cancelled ${a.task}")
+            EXIT_OK
+        },
+        .Kill(a) => {
+            connect(true)?.kill(wiro.TaskRef.parse(a.task))?
+            std.sys.Stdio.eprintln("stopped ${a.task}")
+            EXIT_OK
+        },
+        .Chat(a) => chat(a)?,
+        .Gateway(a) => gateway(a)?,
+        .Api(a) => {
+            show_json(redact(a.send(connect(false)?)?))?
+            EXIT_OK
+        },
+        .Watch(_) | .Speak(_) | .Transcribe(_) | .Talk(_) => fail wiro.Error.Invalid {
+            message: "this command needs a WebSocket",
+        },
+        .Upload(a) => {
+            say(connect(true)?.upload(a.file)?.url)?
+            EXIT_OK
+        },
+    }
+}
+
+fn dispatch_live(command: Command) -> u8
+    needs {
+        std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio, std.sys.Env,
+        std.sys.Fs, std.sys.Tty, http.HostLookup, http.Client, crypto.Crypto, tls.Tls
+    } fails { wiro.Error } {
+    match command {
+        .Watch(a) => watch(a)?,
+        .Speak(a) => {
+            let heard = run_session(a.model, a.input, .Some(a.text.clone()), [], .Speak, a.timeout)?
+            finish_session(heard, .Some(a.output.clone()))?
+        },
+        .Transcribe(a) => {
+            let heard = run_session(a.model, a.input, .None, read_speech(a.file)?, .Transcribe, a.timeout)?
+            write("\n")?
+            finish_session(heard, .None)?
+        },
+        .Talk(a) => {
+            let speech = read_speech(a.file)?
+            for _ in 0..SILENCE { speech.push(0) }
+            let heard = run_session(a.model, a.input, .None, speech, .Talk, a.timeout)?
+            finish_session(heard, .Some(a.output.clone()))?
+        },
+        _ => dispatch(command)?,
+    }
+}
+
+const EXIT_OK: u8 = 0
+const EXIT_FAILED: u8 = 1
+const EXIT_USAGE: u8 = 2
+/// The wait ended before the task did.
+const EXIT_TIMEOUT: u8 = 3
+
+fn exit_code(e: wiro.Error) -> u8 {
+    match e {
+        .Invalid { .. } => EXIT_USAGE,
+        .WaitTimeout { .. } => EXIT_TIMEOUT,
+        _ => EXIT_FAILED,
+    }
+}
+
+/// Reports a failure, if there is one, and returns the exit code.
+fn settle(outcome: Result<u8, wiro.Error>) -> u8 needs { std.sys.Stdio } {
+    match outcome {
+        .Ok(code) => code,
+        .Err(e) => {
+            std.sys.Stdio.eprintln("wiro: ${e.describe()}")
+            if e is .WaitTimeout { .. } {
+                std.sys.Stdio.eprintln("wiro: see it with 'wiro task', and do not run the model again")
+            }
+            exit_code(e)
+        },
+    }
+}

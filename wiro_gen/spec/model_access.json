@@ -1,0 +1,137 @@
+[
+  {
+    "path": "/ModelAccess/Check",
+    "effect": "read",
+    "summary": "Shows how the rules of the call's workspace decide one model for one run.",
+    "files": [],
+    "fields": [
+      {
+        "name": "model",
+        "kind": "text",
+        "required": true,
+        "doc": "The model's owner/slug or id."
+      },
+      {
+        "name": "member",
+        "kind": "text",
+        "required": false,
+        "doc": "In a team, the useruuid of the member whose dashboard run to check."
+      },
+      {
+        "name": "project",
+        "kind": "text",
+        "required": false,
+        "doc": "A project's id, to check a run made with that project's API key, as the person who created the project."
+      },
+      {
+        "name": "surface",
+        "kind": "text",
+        "required": false,
+        "doc": "Where the run comes from."
+      },
+      {
+        "name": "agent",
+        "kind": "text",
+        "required": false,
+        "doc": "An agent's guid, to check a model run that agent makes."
+      }
+    ]
+  },
+  {
+    "path": "/ModelAccess/List",
+    "effect": "read",
+    "summary": "Returns the Model Access rules of the call's workspace, the categories a rule can name, and how the call itself counts.",
+    "files": [],
+    "fields": []
+  },
+  {
+    "path": "/ModelAccess/Preview",
+    "effect": "read",
+    "summary": "Shows what /ModelAccess/Set would do, and changes nothing.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "access",
+        "kind": "text",
+        "required": false,
+        "doc": "Everything Else."
+      },
+      {
+        "name": "categories",
+        "kind": "json",
+        "required": false,
+        "doc": "The categories the rule allows or blocks, as [{ \"category\"."
+      },
+      {
+        "name": "models",
+        "kind": "json",
+        "required": false,
+        "doc": "The single models the rule allows or blocks, as [{ \"model\"."
+      }
+    ]
+  },
+  {
+    "path": "/ModelAccess/Remove",
+    "effect": "control",
+    "summary": "Removes a rule from the call's workspace.",
+    "files": [],
+    "fields": [
+      {
+        "name": "guid",
+        "kind": "text",
+        "required": true,
+        "doc": "The rule's guid from /ModelAccess/List."
+      }
+    ]
+  },
+  {
+    "path": "/ModelAccess/Set",
+    "effect": "control",
+    "summary": "Adds a rule to the call's workspace, or replaces the rule with the same scope and target.",
+    "files": [],
+    "fields": [
+      {
+        "name": "scope",
+        "kind": "text",
+        "required": true,
+        "doc": "\"account\", \"member\", \"project\", \"surface\" or \"agent\"."
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "required": false,
+        "doc": "The member's useruuid, the project's id, the surface (web, api, mcp, llm-gateway, extension, apps, agent, studio, workflow-agent or workf."
+      },
+      {
+        "name": "access",
+        "kind": "text",
+        "required": false,
+        "doc": "Everything Else."
+      },
+      {
+        "name": "categories",
+        "kind": "json",
+        "required": false,
+        "doc": "The categories the rule allows or blocks, as [{ \"category\"."
+      },
+      {
+        "name": "models",
+        "kind": "json",
+        "required": false,
+        "doc": "The single models the rule allows or blocks, as [{ \"model\"."
+      }
+    ]
+  }
+]

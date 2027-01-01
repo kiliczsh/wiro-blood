@@ -1,0 +1,66 @@
+[
+  {
+    "path": "/File/Delete",
+    "effect": "delete",
+    "summary": "Deletes a file.",
+    "files": [],
+    "fields": [
+      {
+        "name": "id",
+        "kind": "text",
+        "required": true,
+        "doc": "The file."
+      }
+    ]
+  },
+  {
+    "path": "/File/FolderCreate",
+    "effect": "write",
+    "summary": "Creates a new folder to organize your uploaded files.",
+    "files": [],
+    "fields": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "doc": "Folder name (letters, numbers, hyphens, underscores only)."
+      },
+      {
+        "name": "parentid",
+        "kind": "text",
+        "required": false,
+        "doc": "Parent folder ID for nested structure (omit for root)."
+      }
+    ]
+  },
+  {
+    "path": "/File/List",
+    "effect": "read",
+    "summary": "Lists the files of a folder.",
+    "files": [],
+    "fields": [
+      {
+        "name": "parentid",
+        "kind": "text",
+        "required": false,
+        "doc": "The folder."
+      }
+    ]
+  },
+  {
+    "path": "/File/Upload",
+    "effect": "write",
+    "summary": "Uploads a file using multipart/form-data.",
+    "files": [
+      "file"
+    ],
+    "fields": [
+      {
+        "name": "folderid",
+        "kind": "text",
+        "required": false,
+        "doc": "Target folder ID (uploads to user's default folder if omitted)."
+      }
+    ]
+  }
+]
