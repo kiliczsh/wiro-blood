@@ -58,4 +58,4 @@ Version 0.1.0. Running, streaming and following text models, chat, and sending f
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The endpoint descriptions come from [Wiro-Docs](https://github.com/wiroai/Wiro-Docs), also [MIT](wiro_gen/spec/LICENSE). This project is not made by Wiro, and its logo is a play on theirs.
