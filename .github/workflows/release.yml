@@ -1,0 +1,104 @@
+name: Release
+
+# A tag such as v0.1.0 builds the command for every platform and puts it in a draft release.
+# Starting it by hand builds the same files and releases nothing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, runner: macos-15 }
+          # Blood has no compiler for Intel Macs, so this one is built on Apple silicon.
+          - { platform: macos-x64, runner: macos-15 }
+          # The oldest Ubuntu there is, so that the command also runs on older systems.
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/blood
+      - name: Build
+        env:
+          # Without this, Blood tunes the command for the machine that builds it.
+          BLOOD_CPU: generic
+        run: |
+          mkdir -p build
+          blood build wiro_cli.main --release --target "$PLATFORM" -o build/wiro
+          tar -czf "wiro-$PLATFORM.tar.gz" -C build wiro
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wiro-${{ matrix.platform }}
+          path: wiro-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+
+  # Runs each file on its own platform, without Blood.
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: macos-arm64, runner: macos-15 }
+          - { platform: macos-x64, runner: macos-15-intel }
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wiro-${{ matrix.platform }}
+      - name: Run it, and make one free call over TLS
+        run: |
+          tar -xzf wiro-*.tar.gz
+          ./wiro --version
+          ./wiro models -n 1
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Check that the tag is the version in the code
+        run: |
+          tar -xzf dist/wiro-linux-x64.tar.gz -C "$RUNNER_TEMP"
+          version=$("$RUNNER_TEMP/wiro" --version)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::the tag is $TAG, but the command says $version"
+            exit 1
+          fi
+      - name: Draft the release
+        run: |
+          cp LICENSE THIRD_PARTY_LICENSES.txt dist/
+          (cd dist && sha256sum wiro-*.tar.gz > SHA256SUMS.txt)
+          gh release create "$TAG" dist/* --draft --verify-tag --generate-notes --title "$TAG"

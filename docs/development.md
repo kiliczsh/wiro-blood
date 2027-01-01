@@ -56,6 +56,26 @@ Never edit the files in the two `api/` folders. To check that they are up to dat
 blood run wiro_gen.main -- --check
 ```
 
+## Releasing
+
+1. Set the version in `wiro/package.blood`, `wiro_cli/package.blood` and `wiro_cli/command.blood`, and commit it.
+2. Tag the commit and push the tag:
+
+   ```bash
+   git tag v0.1.0 && git push origin v0.1.0
+   ```
+
+3. GitHub Actions tests the code, builds `wiro` for macOS and Linux (arm64 and x64), runs each file on its own platform, and drafts a release with them and their SHA-256 sums.
+4. Read the draft on GitHub and publish it.
+
+To try the builds without releasing anything, run the Release workflow by hand:
+
+```bash
+gh workflow run release.yml
+```
+
+The workflows install the Blood version named in `.github/actions/blood/action.yml`. `THIRD_PARTY_LICENSES.txt` covers the libraries inside the binary; update it when they change.
+
 ## How Wiro behaves
 
 - Most refusals come with HTTP 200. `result` and `errors[].code` decide.
