@@ -41,7 +41,7 @@ Package {
 }
 ```
 
-Then run `blood pkg lock`. Blood fetches the SDK with your own `git`, so a private repository works for whoever can clone it.
+Then run `blood pkg lock`.
 
 ## Setting up
 

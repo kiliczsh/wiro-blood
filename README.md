@@ -6,9 +6,7 @@ An unofficial [Wiro](https://wiro.ai) SDK and command line, written in Blood. Ru
 
 ## Install
 
-You need [Blood](https://blood-lang.org). While this repository is private, you also need access to it and a signed-in `git` (`gh auth login` takes care of that).
-
-Get the code and build the command:
+You need [Blood](https://blood-lang.org). Get the code and build the command:
 
 ```bash
 git clone https://github.com/kiliczsh/wiro-blood.git
