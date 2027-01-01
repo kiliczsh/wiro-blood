@@ -6,21 +6,29 @@ An unofficial [Wiro](https://wiro.ai) SDK and command line, written in Blood. Ru
 
 ## Install
 
-You need [Blood](https://blood-lang.org). Get the code and build the command:
+On macOS 15 or newer, or Linux with glibc 2.34 or newer (such as Ubuntu 22.04 or Debian 12):
+
+```bash
+mkdir -p ~/.local/bin && curl -fsSL "https://github.com/kiliczsh/wiro-blood/releases/latest/download/wiro-$(uname -sm | sed 's/Darwin/macos/; s/Linux/linux/; s/x86_64/x64/; s/aarch64/arm64/; s/ /-/').tar.gz" | tar -xz -C ~/.local/bin
+```
+
+This puts one file, `wiro`, into `~/.local/bin`, which has to be on your `PATH`. Run it again to update. The files and their checksums are also on the [releases page](https://github.com/kiliczsh/wiro-blood/releases).
+
+To use the SDK in your own Blood program, see [Adding the SDK](docs/sdk.md#adding-the-sdk).
+
+<details>
+<summary>Build it yourself</summary>
+
+With [Blood](https://blood-lang.org) installed:
 
 ```bash
 git clone https://github.com/kiliczsh/wiro-blood.git
 cd wiro-blood
 blood build wiro_cli.main --release -o build/wiro
+cp build/wiro ~/.local/bin/wiro
 ```
 
-Then copy it into a folder on your `PATH`, such as `~/.local/bin`:
-
-```bash
-mkdir -p ~/.local/bin && cp build/wiro ~/.local/bin/wiro
-```
-
-`wiro` is a single file that runs without Blood or this folder. To use the SDK in your own program instead, see [Adding the SDK](docs/sdk.md#adding-the-sdk).
+</details>
 
 ## Quick start
 

@@ -16,7 +16,7 @@ fn draw(client: wiro.Client) -> str
 
 ## Adding the SDK
 
-There is no release yet, so pin a commit: put its full SHA in `rev`, which `git rev-parse HEAD` prints in a clone of this repository. This `package.blood` has everything a program needs:
+This `package.blood` has everything a program needs:
 
 ```
 Package {
@@ -25,7 +25,7 @@ Package {
     deps: [
         Dep {
             name: "wiro"
-            source: .Git { url: "https://github.com/kiliczsh/wiro-blood.git", rev: "FULL_COMMIT_SHA", path: "wiro" }
+            source: .Git { url: "https://github.com/kiliczsh/wiro-blood.git", tag: "v0.1.0", path: "wiro" }
             caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
         }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
