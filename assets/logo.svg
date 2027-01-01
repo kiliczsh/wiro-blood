@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 606 214" role="img" aria-label="wiro">
+<title>wiro</title>
+<path d="M126,90 V138 a48,48 0 0 0 96,0 V28" fill="none" stroke="#b4152d" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30,28 V138 a48,48 0 0 0 96,0 V90" fill="none" stroke="#e8283f" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M294,84 V186" fill="none" stroke="#e8283f" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="294" cy="28" r="22" fill="#b4152d"/>
+<path d="M366,186 V128 a46,46 0 0 1 60,-42" fill="none" stroke="#b4152d" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M366,186 V84" fill="none" stroke="#e8283f" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+<path fill-rule="evenodd" d="M514,11.3 C530.5,50.9 580,90.5 580,140 A66,66 0 0 1 448,140 C448,90.5 497.5,50.9 514,11.3 Z M486,140 A28,28 0 1 0 542,140 A28,28 0 1 0 486,140 Z" fill="#e8283f"/>
+<clipPath id="h30"><path d="M514,8 C573.4,80.6 454.6,159.8 520.6,208 H584 V8 Z"/></clipPath><g clip-path="url(#h30)"><path fill-rule="evenodd" d="M514,11.3 C530.5,50.9 580,90.5 580,140 A66,66 0 0 1 448,140 C448,90.5 497.5,50.9 514,11.3 Z M486,140 A28,28 0 1 0 542,140 A28,28 0 1 0 486,140 Z" fill="#b4152d"/></g>
+</svg>

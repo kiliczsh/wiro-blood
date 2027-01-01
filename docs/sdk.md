@@ -14,9 +14,58 @@ fn draw(client: wiro.Client) -> str
 }
 ```
 
+## Adding the SDK
+
+There is no release yet, so pin a commit: put its full SHA in `rev`, which `git rev-parse HEAD` prints in a clone of this repository. This `package.blood` has everything a program needs:
+
+```
+Package {
+    name: "app"
+    entry: "app.main"
+    deps: [
+        Dep {
+            name: "wiro"
+            source: .Git { url: "https://github.com/kiliczsh/wiro-blood.git", rev: "FULL_COMMIT_SHA", path: "wiro" }
+            caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler]
+        }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "tls", source: .Blood, caps: [.Fs] }
+        Dep { name: "crypto", source: .Blood }
+        Dep { name: "crypto.awslc", source: .Blood, caps: [.Random], allow_ffi: true }
+        Dep { name: "tls.awslc", source: .Blood, caps: [.Fs, .Random], allow_ffi: true }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] }
+    ]
+}
+```
+
+Then run `blood pkg lock`. Blood fetches the SDK with your own `git`, so a private repository works for whoever can clone it.
+
 ## Setting up
 
-The SDK asks for its HTTP client, cryptography and clock, and the program provides them in `main`. [`wiro_cli/main.blood`](../wiro_cli/main.blood) shows how, and [`wiro_cli/package.blood`](../wiro_cli/package.blood) the dependencies.
+The SDK asks for its HTTP client, cryptography and clock, and the program provides them in `main`:
+
+```blood
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        provide {
+            std.tasks.PoolTasks, http.DnsLookup, tls.awslc.Sys, tls.awslc.Live, http.Client.Live,
+            crypto.awslc.Sys, crypto.awslc.Live
+        } {
+            let models = wiro.Client.anonymous().models(wiro.ModelQuery { search: "nano-banana" }) catch {
+                e => {
+                    std.sys.Stdio.eprintln(e.describe())
+                    return 1
+                }
+            }
+            for m in models.models { std.sys.Stdio.eprintln(m.slug) }
+            0
+        }
+    }
+}
+```
 
 | Client | For |
 |---|---|

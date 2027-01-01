@@ -1,17 +1,28 @@
+<img src="assets/logo.svg" alt="wiro" width="300">
+
 # wiro-blood
 
 An unofficial [Wiro](https://wiro.ai) SDK and command line, written in Blood. Run AI models, stream their answers, and call any endpoint that takes an API key.
 
 ## Install
 
-With Blood installed, build the command and link it into a folder on your `PATH`, such as `~/.local/bin`. Run this in the repository:
+You need [Blood](https://blood-lang.org). While this repository is private, you also need access to it and a signed-in `git` (`gh auth login` takes care of that).
+
+Get the code and build the command:
 
 ```bash
+git clone https://github.com/kiliczsh/wiro-blood.git
+cd wiro-blood
 blood build wiro_cli.main --release -o build/wiro
-ln -s "$PWD/build/wiro" ~/.local/bin/wiro
 ```
 
-The result is one file that runs without Blood.
+Then copy it into a folder on your `PATH`, such as `~/.local/bin`:
+
+```bash
+mkdir -p ~/.local/bin && cp build/wiro ~/.local/bin/wiro
+```
+
+`wiro` is a single file that runs without Blood or this folder. To use the SDK in your own program instead, see [Adding the SDK](docs/sdk.md#adding-the-sdk).
 
 ## Quick start
 
