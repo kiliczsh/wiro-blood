@@ -65,7 +65,7 @@ blood run wiro_gen.main -- --check
    git tag v0.1.0 && git push origin v0.1.0
    ```
 
-3. GitHub Actions tests the code, builds `wiro` for macOS and Linux (arm64 and x64), runs each file on its own platform, and drafts a release with them and their SHA-256 sums.
+3. GitHub Actions tests the code, builds `wiro` for macOS and Linux (arm64 and x64), runs each file, and drafts a release with them and their SHA-256 sums. The macOS job can wait a while for a machine.
 4. Read the draft on GitHub and publish it.
 
 To try the builds without releasing anything, run the Release workflow by hand:
