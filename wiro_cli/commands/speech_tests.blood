@@ -1,0 +1,16 @@
+namespace wiro_cli
+
+fn heard(audio: Vec<u8>, failure: Option<str>) -> Heard {
+    Heard { audio: audio.clone(), failure: failure.clone(), cost: "0.00030000000000000003", abandoned: false }
+}
+
+test "a session's audio is written, also when it failed, and its cost is readable" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert finish_session(heard([1, 2], .None), .Some("a.wav"))? == EXIT_OK
+        assert wav_samples(std.sys.Fs.read("a.wav")?, "a.wav")? == [1u8, 2]
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("cost $$0.000300\n")
+        assert finish_session(heard([1, 2], .Some("too slow")), .Some("b.wav"))? == EXIT_FAILED
+        assert std.sys.Fs.exists("b.wav")?
+        assert finish_session(heard([], .None), .Some("c.wav"))? == EXIT_FAILED
+    }
+}

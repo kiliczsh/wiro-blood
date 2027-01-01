@@ -91,8 +91,8 @@ The source is [Wiro's documentation](https://wiro.ai/docs/introduction), also on
 
 On 1 January 2027, with a signature project:
 
-- **Worked:** `login`, `status`, `models`, `model`, `task`, `tasks`, `upload`, and with a text model `run`, `run --stream`, `run -f`, `chat` and `watch` of a running task. Single read calls worked for workflows, agents, Studio, the wallet, spend limits and gateway files.
-- **Not tried:** `speak`, `transcribe`, `talk`, `cancel`, `kill`, the other gateway calls, and every `wiro api` call that changes something.
+- **Worked:** `login`, `status`, `models`, `model`, `task`, `tasks`, `upload`, and with a text model `run`, `run --stream`, `run -f`, `chat` and `watch` of a running task. An image model, `speak`, `transcribe`, `talk` and `kill` worked too. Single read calls worked for workflows, agents, Studio, the wallet, spend limits and gateway files.
+- **Not tried:** `cancel`, realtime music, the other gateway calls, and every `wiro api` call that changes something.
 
 The streamed answer arrived in one piece, because the model finished within a moment. The HTTP client does pass on each piece as it comes: that was measured against a slow local server.
 

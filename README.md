@@ -52,7 +52,7 @@ wiro run google/nano-banana -p "A koala in a red shirt"
 
 ## Status
 
-Version 0.1.0. Running, streaming and following text models, chat, and sending files have been used against the live API. Audio is tested only against made-up answers: see [what has been tried live](docs/development.md#what-has-been-tried-live).
+Version 0.1.0. Text, image and realtime audio models, streaming, chat, and sending files have all been used against the live API: see [what has been tried live](docs/development.md#what-has-been-tried-live).
 
 ## License
 

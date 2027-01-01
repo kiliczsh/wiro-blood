@@ -55,7 +55,14 @@ struct TalkArgs {
 enum Mode { Speak, Transcribe, Talk }
 
 /// What a realtime session gave.
-struct Heard { audio: Vec<u8>, failure: Option<str>, cost: str }
+struct Heard {
+    audio: Vec<u8>,
+    failure: Option<str>,
+    /// USD, or empty when the server never said.
+    cost: str,
+    /// Whether the session was left before its task ended.
+    abandoned: bool,
+}
 
 /// 200 ms of speech.
 const SPEECH_CHUNK: u64 = 9_600
@@ -64,12 +71,12 @@ const SPEECH_CHUNK_NS: u64 = 200_000_000
 const SILENCE: u64 = 96_000
 
 /// Holds a realtime session until the task ends. Speech goes out at the speed it was spoken.
-fn hold_session(id: str, token: str, speech: Vec<u8>, mode: Mode, timeout_s: u64) -> Heard
+fn hold_session(token: str, speech: Vec<u8>, mode: Mode, timeout_s: u64) -> Heard
     needs {
         std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, std.sys.Stdio,
         http.HostLookup, tls.Tls
     } fails { wiro.Error } {
-    let heard = Heard { audio: [], failure: .None, cost: "" }
+    let heard = Heard { audio: [], failure: .None, cost: "", abandoned: false }
     let s = wiro.Session.open(token)?
     defer wiro.Session.close(move s)
     let start = std.sys.Clock.now()
@@ -80,7 +87,12 @@ fn hold_session(id: str, token: str, speech: Vec<u8>, mode: Mode, timeout_s: u64
     let ending = false
     loop {
         let now = std.sys.Clock.now()
-        if now - start > limit { fail wiro.Error.WaitTimeout { task: id.clone(), status: "the session is open" } }
+        if now - start > limit {
+            let what = if ready { "the session took" } else { "the model was not ready after" }
+            heard.failure = .Some("$what more than $timeout_s seconds; allow more with --timeout")
+            heard.abandoned = true
+            break
+        }
         let sending = ready && !ending && at < speech.len()
         if sending && now >= next_send {
             let end = std.num.min(at + SPEECH_CHUNK, speech.len())
@@ -128,6 +140,11 @@ fn hold_session(id: str, token: str, speech: Vec<u8>, mode: Mode, timeout_s: u64
                 if !success && heard.failure is .None { heard.failure = .Some("the model failed") }
                 break
             },
+            .Step { name } => {
+                if !ready && name == "task_assign" {
+                    std.sys.Stdio.eprintln("loading the model, which can take a few minutes")
+                }
+            },
             _ => (),
         }
     }
@@ -148,18 +165,25 @@ fn run_session(model: str, inputs: Vec<str>, text: Option<str>, speech: Vec<u8>,
     let c = connect(true)?
     let run = c.run(id, input)?
     std.sys.Stdio.eprintln("task ${run.id} started; stop it with: wiro kill ${run.id}")
-    let outcome: Result<Heard, wiro.Error> = try hold_session(run.id, run.token, speech, mode, timeout_s)
+    let outcome: Result<Heard, wiro.Error> = try hold_session(run.token, speech, mode, timeout_s)
     match move outcome {
-        .Ok(heard) => heard,
+        .Ok(heard) => {
+            if heard.abandoned { stop_task(c, run.id) }
+            heard
+        },
         .Err(e) => {
-            let stopped: Result<(), wiro.Error> = try c.kill(wiro.TaskRef.Id { id: run.id.clone() })
-            if stopped is .Ok(_) {
-                std.sys.Stdio.eprintln("stopped task ${run.id}")
-            } else {
-                std.sys.Stdio.eprintln("wiro: could not stop task ${run.id}; check it with: wiro task ${run.id}")
-            }
+            stop_task(c, run.id)
             fail e
         },
+    }
+}
+
+fn stop_task(c: wiro.Client, id: str) needs { http.Client, crypto.Crypto, std.sys.Clock, std.sys.Stdio } {
+    let stopped: Result<(), wiro.Error> = try c.kill(wiro.TaskRef.Id { id: id.clone() })
+    if stopped is .Ok(_) {
+        std.sys.Stdio.eprintln("stopped task $id")
+    } else {
+        std.sys.Stdio.eprintln("wiro: could not stop task $id; check it with: wiro task $id")
     }
 }
 
@@ -176,7 +200,7 @@ fn finish_session(heard: Heard, output: Option<str>) -> u8 needs { std.sys.Fs, s
             return EXIT_FAILED
         }
     }
-    if !heard.cost.is_empty() { std.sys.Stdio.eprintln("cost $$${heard.cost}") }
+    if !heard.cost.is_empty() { std.sys.Stdio.eprintln("cost ${dollars(std.num.parse_f64(heard.cost) ?? 0.0)}") }
     if heard.failure is .Some(why) {
         std.sys.Stdio.eprintln("wiro: $why")
         return EXIT_FAILED

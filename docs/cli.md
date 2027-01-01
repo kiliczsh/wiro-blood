@@ -66,7 +66,7 @@ wiro gateway message @request.json
 ```bash
 wiro speak openmoss/moss-tts-realtime "Hello there" -o hello.wav
 wiro transcribe mistralai/voxtral-mini-4b-realtime-2602 speech.wav
-wiro talk openai/gpt-realtime-2-1-mini question.wav -o reply.wav -i voice=marin
+wiro talk openai/gpt-realtime-2-1-mini question.wav -o reply.wav -i voice=marin -i "system_instructions=Be brief."
 ```
 
 Audio files are 24 kHz mono 16-bit WAV. To convert one:
@@ -75,7 +75,7 @@ Audio files are 24 kHz mono 16-bit WAV. To convert one:
 ffmpeg -i input.mp3 -ar 24000 -ac 1 -c:a pcm_s16le speech.wav
 ```
 
-If a session breaks, the command stops its task so that it does not go on costing money.
+Models that run on Wiro's own machines, such as the `speak` one above, can take a few minutes to load. If a session breaks or passes `--timeout`, the command stops its task so that it does not go on costing money.
 
 ## Every other endpoint
 
